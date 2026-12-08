@@ -1,0 +1,97 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'Inter, Arial, sans-serif', 'fontSize': '14px', 'primaryColor': '#ffffff', 'lineColor': '#334155'}}}%%
+flowchart TB
+    %% Styling Definitions
+    classDef actor fill:#e0f2fe,stroke:#0369a1,stroke-width:2px,color:#0c4a6e
+    classDef futureActor fill:#f8fafc,stroke:#64748b,stroke-width:2px,stroke-dasharray: 6 4,color:#475569
+    classDef app fill:#eff6ff,stroke:#1d4ed8,stroke-width:2px,color:#1e3a8a
+    classDef backend fill:#ecfdf5,stroke:#047857,stroke-width:2px,color:#064e3b
+    classDef db fill:#f5f3ff,stroke:#6d28d9,stroke-width:2px,color:#3b0764
+    classDef futureNode fill:#fffbeb,stroke:#b45309,stroke-width:2px,stroke-dasharray: 6 4,color:#78350f
+    classDef guard fill:#fef2f2,stroke:#b91c1c,stroke-width:1.5px,stroke-dasharray: 4 3,color:#7f1d1d
+
+    %% ==========================================
+    %% LAYER 1: ACTORS
+    %% ==========================================
+    subgraph Layer1 ["1. PLATFORM ACTORS (Faisalabad Launch & Future Scope)"]
+        direction LR
+        Customer(["<b>Customer</b><br/>• Browse nearby sellers (no login)<br/>• Select pickup/delivery & view fee<br/>• Auth at checkout (1 seller/order, COD)<br/>• Verified review after delivery"]):::actor
+        Seller(["<b>Local Vegetable Seller</b><br/>• Manage products, prices & stock<br/>• Set service areas & delivery fees<br/>• Accept/reject & fulfil orders<br/>• Update order status"]):::actor
+        Admin(["<b>Administrator</b><br/>• Approve & manage sellers<br/>• Moderate marketplace & reviews<br/>• Resolve disputes<br/>• Oversee seller rankings"]):::actor
+    end
+
+    %% ==========================================
+    %% LAYER 2: CLIENT APPLICATIONS
+    %% ==========================================
+    subgraph Layer2 ["2. CLIENT APPLICATIONS"]
+        direction LR
+        subgraph FlutterApp ["Flutter Mobile App (Single App, Role-Based Access)"]
+            direction LR
+            CustUI["<b>Customer Mode</b><br/>• Guest catalogue & price comparison<br/>• Fulfilment option & fee selector<br/>• Cart review, auth & COD checkout<br/>• Order tracking & verified reviews"]:::app
+            VoiceUI["<b>Voice Shopping Interface (Planned)</b><br/>• Microphone audio capture<br/>• Clarification prompt dialogue<br/>• Displays proposed cart for approval"]:::futureNode
+            SellerUI["<b>Seller Mode</b><br/>• Catalogue, pricing & stock manager<br/>• Pickup / delivery & fee setup<br/>• Order acceptance & status updates"]:::app
+        end
+
+        AdminWeb["<b>React Web Dashboard</b><br/>• Seller verification & approval<br/>• Dispute & review moderation<br/>• Category, area & ranking controls"]:::app
+    end
+
+    %% ==========================================
+    %% LAYER 3: CORE MARKETPLACE BACKEND
+    %% ==========================================
+    subgraph Layer3 ["3. CORE MARKETPLACE BACKEND"]
+        FastAPI["<b>Python FastAPI Backend</b><br/>• <b>Order Rules:</b> 1 seller per order, guest browse, auth gate at checkout, COD<br/>• <b>Fulfilment Flow:</b> Exposes seller options/fees → routes placed order → tracks status<br/>• <b>Trust & Ranking:</b> Verified-order review gating & seller ranking calculation<br/>• <b>Catalogue API:</b> Serves live seller products, prices & stock"]:::backend
+    end
+
+    %% ==========================================
+    %% LAYER 4: DATA & INFRASTRUCTURE SERVICES
+    %% ==========================================
+    subgraph Layer4 ["4. DATA & INFRASTRUCTURE SERVICES (Supabase)"]
+        direction LR
+        SupaAuth["<b>Supabase Auth</b><br/>• Checkout & role login"]:::db
+        SupaDB["<b>Supabase PostgreSQL</b><br/>• Sellers, catalogues, stock & areas<br/>• Orders, fulfilment fees & reviews"]:::db
+        SupaStorage["<b>Supabase Storage</b><br/>• Product photos & seller docs"]:::db
+    end
+
+    %% ==========================================
+    %% SEPARATED FUTURE / OUT-OF-LAUNCH SCOPE
+    %% ==========================================
+    subgraph FutureVoice ["5. FUTURE VOICE-PROCESSING CAPABILITY (Separated Service — Urdu First)"]
+        direction TB
+        VoicePipeline["<b>Voice-Assisted Shopping Pipeline (Planned)</b><br/>1. Audio Processing & Speech Recognition (Urdu first)<br/>2. Product & Quantity Entity Extraction<br/>3. Live Matching vs. Selected Seller's Catalogue & Stock<br/>4. Clarification Loop (if ambiguous or out of stock)<br/>5. Returns Proposed Cart to Flutter"]:::futureNode
+        VoiceGuard["<b>Strict System Guardrails:</b><br/>• Cannot place orders independently<br/>• Cannot invent prices, products, quantities, or stock"]:::guard
+        VoicePipeline --- VoiceGuard
+    end
+
+    subgraph OutOfScope ["OUTSIDE LAUNCH SCOPE (Future Platform Delivery)"]
+        direction TB
+        Rider(["<b>Future Platform Rider</b><br/><i>No platform-owned riders at launch</i>"]):::futureActor
+        RiderApp["<b>Future Rider Interface</b><br/>• Delivery assignment & tracking"]:::futureNode
+        Rider -.->|"Future access"| RiderApp
+    end
+
+    %% ==========================================
+    %% DATA FLOWS & INTERACTIONS
+    %% ==========================================
+    %% Actors to Clients
+    Customer -->|"Uses"| CustUI
+    Customer -.->|"Speaks items"| VoiceUI
+    Seller -->|"Uses"| SellerUI
+    Admin -->|"Manages via"| AdminWeb
+
+    %% Voice Interaction Loop (Complete Flow)
+    VoiceUI -.->|"1. Stream microphone audio"| VoicePipeline
+    VoicePipeline <-.->|"2. Query live seller catalogue & stock"| FastAPI
+    VoicePipeline -.->|"3. Clarification / Proposed cart"| VoiceUI
+    VoiceUI -.->|"4. Customer reviews & approves cart"| CustUI
+
+    %% Core Client to Backend Flows
+    CustUI <-->|"Browse, select fulfilment/fee,<br/>checkout COD & submit review"| FastAPI
+    SellerUI <-->|"Configure stock/prices/delivery,<br/>accept/reject & update status"| FastAPI
+    AdminWeb <-->|"Approve sellers, moderate<br/>disputes & manage rankings"| FastAPI
+
+    %% Backend to Data Layer
+    FastAPI <-->|"Verify checkout & role tokens"| SupaAuth
+    FastAPI <-->|"Read/write orders, stock & rankings"| SupaDB
+    FastAPI <-->|"Manage product images & files"| SupaStorage
+
+    %% Future Rider Connection
+    RiderApp -.->|"Future delivery status"| FastAPI
