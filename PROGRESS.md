@@ -1,8 +1,8 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Task 1 — Project setup (`backend/`, `mobile/`, `admin/`, `tests/`, `PROGRESS.md`, `BUILD_CHEATSHEET.md`, `.gitignore`, `.env.example`).
-**Next:** Provision Supabase project & keys (manual), then Phase 1 Step 1 — Database migrations (`05` v1.7) & `sabziwala_api_role` integration tests.
-**Blockers:** Supabase project, PostgreSQL pooler/migration URLs, and API keys not yet created/configured in `.env`.
+**Last done:** Supabase local environment configuration (`.env`, `.env.example`, `.gitignore`) & standing rules (`AGENTS.md`).
+**Next:** Replace `[YOUR-DATABASE-PASSWORD]` in `.env`, then Phase 1 Step 1 — Database migrations (`05` v1.7) & `sabziwala_api_role` integration tests.
+**Blockers:** `[YOUR-DATABASE-PASSWORD]` placeholder in `.env` needs your actual Supabase database password before running Phase 1 migrations.
 
 ---
 
