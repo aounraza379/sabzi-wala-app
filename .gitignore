@@ -1,8 +1,30 @@
+# Dependencies & Build Outputs
 node_modules/
 build/
 dist/
 coverage/
+
+# Python / FastAPI
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+mobile/build/
+
+# OS & Logs
 .DS_Store
+Thumbs.db
 *.log
-.env*
+
+# Secrets & Environment
+.env
+.env.*
 !.env.example
+firebase-service-account.json
