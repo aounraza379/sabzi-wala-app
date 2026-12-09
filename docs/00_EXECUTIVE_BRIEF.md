@@ -28,7 +28,7 @@
 
 ## 3. How a Normal Order Works (6 Simple Steps)
 
-1. **Browse & Pick:** A customer opens the app (no login needed), chooses their Faisalabad area, sees **Open Shops first** (ranked by `40% Distance + 35% Rating + 25% Reliability`) and **Closed Shops grayed out at the bottom**, and adds vegetables from **one shop** into their cart.
+1. **Browse & Pick:** A customer opens the app (no login needed), chooses their Faisalabad area, sees **Open Shops first** (ranked by nearest distance at MVP; `40% Distance + 35% Rating + 25% Reliability` composite is **FYP Stretch**) and **Closed Shops grayed out at the bottom**, and adds vegetables from **one shop** into their cart.
 2. **Checkout & Order Timing:** Tapping Checkout prompts login (automatically keeping their cart), asks for a contact phone number, lets them pick **Immediate** or **Scheduled** (Today or Tomorrow in 1-hour slots, closing 60 min before the slot), and asks what to do if an item runs out (*Ask me first*, *Remove & send rest*, or *Cancel whole order*).
 3. **Seller Accepts (15-Minute Rule):** The shopkeeper gets a phone alert and has **15 minutes** to accept (for overnight scheduled orders, the 15 minutes start when the shop opens). The moment they accept, stock is safely locked so another customer cannot buy the same last kilos.
 4. **Packing & Delivery/Pickup:** The seller marks **Preparing**, then either **Ready for Pickup** or **Out for Delivery** (choosing a quick delivery ETA like `30 / 45 / 60 min`).

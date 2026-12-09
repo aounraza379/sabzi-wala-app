@@ -1,6 +1,6 @@
 # 05_DATABASE_ERD.md — Sabzi Wala Database Design, ERD & Schema Specification
 
-**Document Version:** 1.6 (Ownership-Transfer Fix: Temporary `CREATE ON SCHEMA public` Grant & Immediate `REVOKE CREATE` in Both PG 15 & PG 16+ Paths)  
+**Document Version:** 1.7 (Added `orders.prep_cancel_requested_at`, `order_change_proposals.promised_eta_at`, and full `delivery_address_snapshot` key list)  
 **Status:** `APPROVED`  
 `Design Complete — Runtime Integration Tests Pending Migration Execution` *(the 6-part `sabziwala_api_role` integration test suite in Sec 4 #24 remains `EXECUTION PENDING` until executed against live PostgreSQL 15/16+ / Supabase)*  
 **Engine & Hosting Target:** PostgreSQL 15+ on Supabase (connected via Supavisor transaction pooler `:6543` using SQLAlchemy Async + `asyncpg` under `sabziwala_api_role`)  
@@ -960,7 +960,7 @@ Central transactional aggregate holding separate Order/Payment/Delivery dimensio
   - **Contact & Delivery Snapshot (PII Scrubbable per `PBD-01` & `PTS-05`):**
     - `customer_contact_phone TEXT NULL` *(required at placement; nulled ONLY upon post-closure account deletion anonymization; masked at API level once 2h issue window closes with `complaint_open = FALSE`)*
     - `delivery_area_id UUID NULL FK -> faisalabad_areas(id)`
-    - `delivery_address_snapshot JSONB NULL` *(frozen `{label, street_address, landmark, lat, lng}`; `street_address`/`landmark`/`lat`/`lng` nulled on account anonymization while `delivery_area_id` stays intact)*
+    - `delivery_address_snapshot JSONB NULL` *(frozen `{address_id, area_id, label, street_address, landmark, lat, lng}`; `street_address`/`landmark`/`lat`/`lng` nulled on account anonymization while `delivery_area_id` stays intact)*
     - `pickup_code TEXT NULL` *(nullable placeholder reserved for Phase 2 Pickup PIN `PBD-14`)*
   - **COD Financials (`D-14`, `D-15`, `D-16`):**
     - `items_subtotal_pkr NUMERIC(10,2) NOT NULL CHECK (items_subtotal_pkr >= 0)`
@@ -975,6 +975,7 @@ Central transactional aggregate holding separate Order/Payment/Delivery dimensio
     - `stock_restored_at TIMESTAMPTZ NULL`
     - `accepted_at TIMESTAMPTZ NULL`
     - `preparing_started_at TIMESTAMPTZ NULL`
+    - `prep_cancel_requested_at TIMESTAMPTZ NULL` *(set when entering `PREP_CANCEL_REQUESTED`; anchors the 20-minute cap)*
     - `ready_for_pickup_at TIMESTAMPTZ NULL`
     - `dispatched_at TIMESTAMPTZ NULL`
     - `handed_over_at TIMESTAMPTZ NULL`
@@ -1177,6 +1178,7 @@ Records `OP-05` (*Ask me first* unavailable-item proposals) and `D-20` (pre-prep
   - `initiated_by UUID NOT NULL FK -> user_profiles(id)`
   - `status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', 'CANCELLED'))`
   - `proposed_subtotal_pkr NUMERIC(10,2) NOT NULL CHECK (proposed_subtotal_pkr >= 0)`
+  - `promised_eta_at TIMESTAMPTZ NULL`
   - `reason_note TEXT NULL`
   - `expires_at TIMESTAMPTZ NOT NULL`
   - `responded_at TIMESTAMPTZ NULL`
