@@ -1,8 +1,8 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Supabase local environment configuration (`.env`, `.env.example`, `.gitignore`) & standing rules (`AGENTS.md`).
-**Next:** Replace `[YOUR-DATABASE-PASSWORD]` in `.env`, then Phase 1 Step 1 — Database migrations (`05` v1.7) & `sabziwala_api_role` integration tests.
-**Blockers:** `[YOUR-DATABASE-PASSWORD]` placeholder in `.env` needs your actual Supabase database password before running Phase 1 migrations.
+**Last done:** Created SQL migrations `001`–`007` (`backend/migrations/`), migration runner (`backend/migrate.py`), and 6-part DB test suite (`tests/db/test_stock_trigger.py`).
+**Next:** Add `API_ROLE_PASSWORD` to `.env` (and update `DATABASE_URL` with the `sabziwala_api_role` password), then run `python backend/migrate.py` and `python -m pytest tests/db/test_stock_trigger.py`.
+**Blockers:** `API_ROLE_PASSWORD` is not yet set in `.env`, so `001_extensions_and_roles.sql` and the 6 DB tests have not been executed yet.
 
 ---
 
@@ -45,7 +45,7 @@
 
 | Test / Suite | Category | Status | Notes |
 |---|---|---|---|
-| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **not run** | Pending Supabase/PostgreSQL setup |
+| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **not run** | `written` in `tests/db/test_stock_trigger.py` (6/6 tests collected); blocked on `API_ROLE_PASSWORD` in `.env` |
 | Backend API & concurrency tests (`tests/`) | Backend | **not run** | Not written yet |
 | Admin Web Dashboard tests (`admin/`) | Admin Web | **not run** | Not written yet |
 | Flutter Customer/Seller app tests (`mobile/`) | Mobile | **not run** | Not written yet |
