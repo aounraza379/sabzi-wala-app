@@ -96,10 +96,17 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public FROM sabziwala_stock_lock_owner;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM sabziwala_stock_lock_owner;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM sabziwala_stock_lock_owner;
 
-ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
-ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
+DO $$
+BEGIN
+    ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+    ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
+    ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
+    ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE NOTICE 'Skipping ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner (42501 insufficient_privilege on managed Postgres): %', SQLERRM;
+END
+$$;
 
 -- Narrowest runtime privileges required strictly for SELECT ... FOR UPDATE on public.stock_movements under RLS
 GRANT USAGE ON SCHEMA public TO sabziwala_stock_lock_owner;

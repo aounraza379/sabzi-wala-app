@@ -1,8 +1,8 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Created SQL migrations `001`–`007` (`backend/migrations/`), migration runner (`backend/migrate.py`), and 6-part DB test suite (`tests/db/test_stock_trigger.py`).
-**Next:** Add `API_ROLE_PASSWORD` to `.env` (and update `DATABASE_URL` with the `sabziwala_api_role` password), then run `python backend/migrate.py` and `python -m pytest tests/db/test_stock_trigger.py`.
-**Blockers:** `API_ROLE_PASSWORD` is not yet set in `.env`, so `001_extensions_and_roles.sql` and the 6 DB tests have not been executed yet.
+**Last done:** Wrapped `ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner` in `backend/migrations/005_stock_movements_trigger.sql` in a `SQLSTATE '42501'` exception handler and re-ran `python backend/migrate.py` (resumed at `005`; `001`–`004` already applied).
+**Next:** Resolve the `005_stock_movements_trigger.sql` role-membership precondition failure on Supabase (`postgres` already holds membership in `sabziwala_stock_lock_owner`), then re-run `python backend/migrate.py` and `python -m pytest -v tests/db/test_stock_trigger.py`.
+**Blockers:** `005_stock_movements_trigger.sql` failed with `SQLSTATE=P0001: Migration precondition failed: role postgres already holds pre-existing membership in sabziwala_stock_lock_owner` during the ownership-transfer `DO $$` block; `005`–`007` and all 6 DB tests in `tests/db/test_stock_trigger.py` are blocked (`not run`).
 
 ---
 
@@ -45,9 +45,16 @@
 
 | Test / Suite | Category | Status | Notes |
 |---|---|---|---|
-| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **not run** | `written` in `tests/db/test_stock_trigger.py` (6/6 tests collected); blocked on `API_ROLE_PASSWORD` in `.env` |
+| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **not run** | `written` in `tests/db/test_stock_trigger.py` (6/6 tests); blocked because `005_stock_movements_trigger.sql` failed on Supabase (`P0001` pre-existing membership in `sabziwala_stock_lock_owner`) |
 | Backend API & concurrency tests (`tests/`) | Backend | **not run** | Not written yet |
 | Admin Web Dashboard tests (`admin/`) | Admin Web | **not run** | Not written yet |
 | Flutter Customer/Seller app tests (`mobile/`) | Mobile | **not run** | Not written yet |
 
 *(Categories: `written` | `run - passed` | `run - failed` | `not run`)*
+
+---
+
+## Known deviations
+
+- **`backend/migrations/005_stock_movements_trigger.sql` (`ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner`):** Wrapped the four `ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner ...` statements in a `DO $$ ... EXCEPTION WHEN SQLSTATE '42501'` handler that emits a `NOTICE` and skips them on managed Postgres (Supabase), because the `postgres` role on Supabase is not a true superuser and raises `42501 permission denied to change default privileges`. `docs/05_DATABASE_ERD.md` was not edited.
+- **Unresolved Supabase blocker in `005_stock_movements_trigger.sql`:** The ownership-transfer precondition check (`pg_has_role(CURRENT_USER, 'sabziwala_stock_lock_owner', 'MEMBER')`) still fails on Supabase with `SQLSTATE=P0001: Migration precondition failed: role postgres already holds pre-existing membership in sabziwala_stock_lock_owner` because Supabase grants `postgres` membership in newly created roles. Stopped without bypassing this check.
