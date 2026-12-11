@@ -1,8 +1,8 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Updated `backend/migrations/005_stock_movements_trigger.sql` so pre-existing `CURRENT_USER` membership in `sabziwala_stock_lock_owner` logs a `NOTICE` and is left untouched instead of raising `P0001`, then re-ran `python backend/migrate.py` (resumed at `005`; `001`–`004` already applied).
-**Next:** Resolve `SQLSTATE=42501: must be able to SET ROLE "sabziwala_stock_lock_owner"` on `ALTER FUNCTION public.fn_validate_stock_movement_reversal() OWNER TO sabziwala_stock_lock_owner` in `005_stock_movements_trigger.sql` on Supabase, then re-run `python backend/migrate.py` and `python -m pytest -v tests/db/test_stock_trigger.py`.
-**Blockers:** `005_stock_movements_trigger.sql` failed with `SQLSTATE=42501: must be able to SET ROLE "sabziwala_stock_lock_owner"` during `ALTER FUNCTION public.fn_validate_stock_movement_reversal() OWNER TO sabziwala_stock_lock_owner`; `005`–`007` and all 6 DB tests in `tests/db/test_stock_trigger.py` are blocked (`not run`).
+**Last done:** Applied `sabziwala-005-fix.patch` to `backend/migrations/005_stock_movements_trigger.sql` and `tests/db/test_stock_trigger.py`, ran `python backend/migrate.py` (`005`–`007` all `[OK]`; `001`–`007` complete), updated `.env` `DATABASE_URL` to `sabziwala_api_role`, and ran `python -m pytest -v tests/db/test_stock_trigger.py` (`6 passed in 50.36s`).
+**Next:** Bootstrap FastAPI app, Auth/JWT/RBAC, Haversine discovery, & rate limiting (and optionally align `docs/05_DATABASE_ERD.md` §5 Item 3 with the `SET TRUE` + pre-transfer ACL order fix).
+**Blockers:** None.
 
 ---
 
@@ -13,8 +13,8 @@
 - [x] Task 1: Create `backend/`, `mobile/`, `admin/`, `tests/`, `PROGRESS.md`, `BUILD_CHEATSHEET.md`, `.gitignore`, `.env.example`
 
 ### Phase 1 — Milestone 1: Database & FastAPI Backend (`03` §7.1)
-- [ ] Run PostgreSQL migrations (`05` v1.7 — 37 tables, RLS, `sabziwala_api_role`, `SECURITY DEFINER` trigger)
-- [ ] Run 6-part `sabziwala_api_role` integration test suite
+- [x] Run PostgreSQL migrations (`05` v1.7 — 37 tables, RLS, `sabziwala_api_role`, `SECURITY DEFINER` trigger)
+- [x] Run 6-part `sabziwala_api_role` integration test suite
 - [ ] Bootstrap FastAPI app, Auth/JWT/RBAC, Haversine discovery, & rate limiting
 - [ ] Implement Seller onboarding, catalogue, dual stock, & Cart endpoints
 - [ ] Implement atomic Checkout (`Idempotency-Key`, 3-order cap), 16-state Order Engine, COD Handover, & Disputes
@@ -45,7 +45,7 @@
 
 | Test / Suite | Category | Status | Notes |
 |---|---|---|---|
-| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **not run** | `written` in `tests/db/test_stock_trigger.py` (6/6 tests); blocked because `005_stock_movements_trigger.sql` failed on Supabase (`42501: must be able to SET ROLE "sabziwala_stock_lock_owner"`) |
+| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **run - passed** | `tests/db/test_stock_trigger.py` — 6/6 passed (`50.36s`) on Supabase as `sabziwala_api_role` |
 | Backend API & concurrency tests (`tests/`) | Backend | **not run** | Not written yet |
 | Admin Web Dashboard tests (`admin/`) | Admin Web | **not run** | Not written yet |
 | Flutter Customer/Seller app tests (`mobile/`) | Mobile | **not run** | Not written yet |
@@ -57,4 +57,4 @@
 ## Known deviations
 
 - **`backend/migrations/005_stock_movements_trigger.sql` (`ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner`):** Wrapped the four `ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner ...` statements in a `DO $$ ... EXCEPTION WHEN SQLSTATE '42501'` handler that emits a `NOTICE` and skips them on managed Postgres (Supabase), because the `postgres` role on Supabase is not a true superuser and raises `42501 permission denied to change default privileges`. `docs/05_DATABASE_ERD.md` was not edited.
-- **Pre-existing role membership handling in `005_stock_movements_trigger.sql` (Supabase):** Replaced the `P0001` abort when `CURRENT_USER` (`postgres`) already holds membership in `sabziwala_stock_lock_owner` with a `NOTICE` that leaves the pre-existing membership untouched (neither granted nor revoked), while keeping the function ownership transfer, temporary `CREATE` on `public` + `REVOKE CREATE`, and `EXECUTE` grants. Re-running `migrate.py` then stopped at `SQLSTATE=42501: must be able to SET ROLE "sabziwala_stock_lock_owner"` on `ALTER FUNCTION public.fn_validate_stock_movement_reversal() OWNER TO sabziwala_stock_lock_owner`. `docs/05_DATABASE_ERD.md` was not edited.
+- **Role membership & function ACL order in `005_stock_movements_trigger.sql` and `test_5_public_role_exposure` (Supabase / PG16+):** On PG16+, role creators (`postgres` on Supabase) hold `ADMIN` without `SET`, so `005_stock_movements_trigger.sql` temporarily grants `WITH INHERIT FALSE, SET TRUE` before `ALTER FUNCTION ... OWNER TO sabziwala_stock_lock_owner` and revokes that temporary grant immediately after; `REVOKE ALL` / `GRANT EXECUTE` on `fn_validate_stock_movement_reversal()` also runs *before* ownership transfer so `PUBLIC` does not retain `EXECUTE`. In `tests/db/test_stock_trigger.py`, `test_5_public_role_exposure` checks lowercase `"public"` as required by PostgreSQL privilege functions. `docs/05_DATABASE_ERD.md` §5 Item 3 was not edited yet.

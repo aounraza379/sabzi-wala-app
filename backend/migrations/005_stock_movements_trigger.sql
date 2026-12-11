@@ -122,27 +122,25 @@ CREATE POLICY pol_stock_movements_lock_owner_update
     ON public.stock_movements FOR UPDATE TO sabziwala_stock_lock_owner
     USING (true) WITH CHECK (true);
 
--- Ownership transfer without inheriting sabziwala_stock_lock_owner table privileges
+-- Function ACL must be set while the migration role still owns the function;
+-- the ACL carries over to the new owner.
+REVOKE ALL ON FUNCTION public.fn_validate_stock_movement_reversal()
+    FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.fn_validate_stock_movement_reversal()
+    TO sabziwala_api_role;
+
+-- Ownership transfer: SET-only, non-inheriting membership, removed again before commit
 DO $$
 DECLARE
-    v_preexisting_member BOOLEAN;
-    v_is_pg16_plus BOOLEAN;
+    v_was_member BOOLEAN := pg_catalog.pg_has_role(CURRENT_USER, 'sabziwala_stock_lock_owner', 'MEMBER');
+    v_is_pg16_plus BOOLEAN := pg_catalog.current_setting('server_version_num')::int >= 160000;
 BEGIN
-    v_preexisting_member := pg_catalog.pg_has_role(CURRENT_USER, 'sabziwala_stock_lock_owner', 'MEMBER');
-    v_is_pg16_plus := pg_catalog.current_setting('server_version_num')::int >= 160000;
-
-    IF v_preexisting_member THEN
-        RAISE NOTICE 'Role % already holds pre-existing membership in sabziwala_stock_lock_owner (managed Postgres); leaving membership untouched.', CURRENT_USER;
-    ELSIF v_is_pg16_plus THEN
+    IF v_is_pg16_plus THEN
+        -- PG16+ role creators are already members (ADMIN only, no SET), so grant SET explicitly
         EXECUTE pg_catalog.format(
-            'GRANT sabziwala_stock_lock_owner TO %I WITH INHERIT FALSE',
-            CURRENT_USER
-        );
-    ELSE
-        EXECUTE pg_catalog.format(
-            'GRANT sabziwala_stock_lock_owner TO %I',
-            CURRENT_USER
-        );
+            'GRANT sabziwala_stock_lock_owner TO %I WITH INHERIT FALSE, SET TRUE', CURRENT_USER);
+    ELSIF NOT v_was_member THEN
+        EXECUTE pg_catalog.format('GRANT sabziwala_stock_lock_owner TO %I', CURRENT_USER);
     END IF;
 
     GRANT USAGE, CREATE ON SCHEMA public TO sabziwala_stock_lock_owner;
@@ -150,16 +148,9 @@ BEGIN
         OWNER TO sabziwala_stock_lock_owner;
     REVOKE CREATE ON SCHEMA public FROM sabziwala_stock_lock_owner;
 
-    IF NOT v_preexisting_member AND NOT v_is_pg16_plus THEN
-        EXECUTE pg_catalog.format(
-            'REVOKE sabziwala_stock_lock_owner FROM %I',
-            CURRENT_USER
-        );
+    -- Removes only the grant made above (grantor = CURRENT_USER); the automatic creator grant stays
+    IF v_is_pg16_plus OR NOT v_was_member THEN
+        EXECUTE pg_catalog.format('REVOKE sabziwala_stock_lock_owner FROM %I', CURRENT_USER);
     END IF;
 END
 $$;
-
-REVOKE ALL ON FUNCTION public.fn_validate_stock_movement_reversal()
-    FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.fn_validate_stock_movement_reversal()
-    TO sabziwala_api_role;

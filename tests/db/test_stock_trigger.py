@@ -495,8 +495,8 @@ def test_4_concurrent_for_update_wait_and_serialization(api_dsn: str) -> None:
 # -----------------------------------------------------------------------------
 def test_5_public_role_exposure(api_dsn: str) -> None:
     with psycopg.connect(api_dsn) as conn:
-        for role_name in ("PUBLIC", "anon", "authenticated"):
-            role_exists = role_name == "PUBLIC" or bool(
+        for role_name in ("public", "anon", "authenticated"):
+            role_exists = role_name == "public" or bool(
                 conn.execute(
                     "SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = %s", (role_name,)
                 ).fetchone()
@@ -516,7 +516,7 @@ def test_5_public_role_exposure(api_dsn: str) -> None:
             ).fetchone()[0]
             assert can_exec is False, f"{role_name} must not have EXECUTE on reversal trigger fn"
 
-            if role_name != "PUBLIC":
+            if role_name != "public":
                 for priv in ("SELECT", "INSERT", "UPDATE", "DELETE"):
                     has_priv = conn.execute(
                         "SELECT pg_catalog.has_table_privilege(%s, 'public.stock_movements', %s)",
