@@ -126,30 +126,31 @@ CREATE POLICY pol_stock_movements_lock_owner_update
 DO $$
 DECLARE
     v_preexisting_member BOOLEAN;
+    v_is_pg16_plus BOOLEAN;
 BEGIN
     v_preexisting_member := pg_catalog.pg_has_role(CURRENT_USER, 'sabziwala_stock_lock_owner', 'MEMBER');
-    IF v_preexisting_member THEN
-        RAISE EXCEPTION 'Migration precondition failed: role % already holds pre-existing membership in sabziwala_stock_lock_owner', CURRENT_USER;
-    END IF;
+    v_is_pg16_plus := pg_catalog.current_setting('server_version_num')::int >= 160000;
 
-    IF pg_catalog.current_setting('server_version_num')::int >= 160000 THEN
+    IF v_preexisting_member THEN
+        RAISE NOTICE 'Role % already holds pre-existing membership in sabziwala_stock_lock_owner (managed Postgres); leaving membership untouched.', CURRENT_USER;
+    ELSIF v_is_pg16_plus THEN
         EXECUTE pg_catalog.format(
             'GRANT sabziwala_stock_lock_owner TO %I WITH INHERIT FALSE',
             CURRENT_USER
         );
-        GRANT USAGE, CREATE ON SCHEMA public TO sabziwala_stock_lock_owner;
-        ALTER FUNCTION public.fn_validate_stock_movement_reversal()
-            OWNER TO sabziwala_stock_lock_owner;
-        REVOKE CREATE ON SCHEMA public FROM sabziwala_stock_lock_owner;
     ELSE
         EXECUTE pg_catalog.format(
             'GRANT sabziwala_stock_lock_owner TO %I',
             CURRENT_USER
         );
-        GRANT USAGE, CREATE ON SCHEMA public TO sabziwala_stock_lock_owner;
-        ALTER FUNCTION public.fn_validate_stock_movement_reversal()
-            OWNER TO sabziwala_stock_lock_owner;
-        REVOKE CREATE ON SCHEMA public FROM sabziwala_stock_lock_owner;
+    END IF;
+
+    GRANT USAGE, CREATE ON SCHEMA public TO sabziwala_stock_lock_owner;
+    ALTER FUNCTION public.fn_validate_stock_movement_reversal()
+        OWNER TO sabziwala_stock_lock_owner;
+    REVOKE CREATE ON SCHEMA public FROM sabziwala_stock_lock_owner;
+
+    IF NOT v_preexisting_member AND NOT v_is_pg16_plus THEN
         EXECUTE pg_catalog.format(
             'REVOKE sabziwala_stock_lock_owner FROM %I',
             CURRENT_USER

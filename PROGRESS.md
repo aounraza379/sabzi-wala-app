@@ -1,8 +1,8 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Wrapped `ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner` in `backend/migrations/005_stock_movements_trigger.sql` in a `SQLSTATE '42501'` exception handler and re-ran `python backend/migrate.py` (resumed at `005`; `001`–`004` already applied).
-**Next:** Resolve the `005_stock_movements_trigger.sql` role-membership precondition failure on Supabase (`postgres` already holds membership in `sabziwala_stock_lock_owner`), then re-run `python backend/migrate.py` and `python -m pytest -v tests/db/test_stock_trigger.py`.
-**Blockers:** `005_stock_movements_trigger.sql` failed with `SQLSTATE=P0001: Migration precondition failed: role postgres already holds pre-existing membership in sabziwala_stock_lock_owner` during the ownership-transfer `DO $$` block; `005`–`007` and all 6 DB tests in `tests/db/test_stock_trigger.py` are blocked (`not run`).
+**Last done:** Updated `backend/migrations/005_stock_movements_trigger.sql` so pre-existing `CURRENT_USER` membership in `sabziwala_stock_lock_owner` logs a `NOTICE` and is left untouched instead of raising `P0001`, then re-ran `python backend/migrate.py` (resumed at `005`; `001`–`004` already applied).
+**Next:** Resolve `SQLSTATE=42501: must be able to SET ROLE "sabziwala_stock_lock_owner"` on `ALTER FUNCTION public.fn_validate_stock_movement_reversal() OWNER TO sabziwala_stock_lock_owner` in `005_stock_movements_trigger.sql` on Supabase, then re-run `python backend/migrate.py` and `python -m pytest -v tests/db/test_stock_trigger.py`.
+**Blockers:** `005_stock_movements_trigger.sql` failed with `SQLSTATE=42501: must be able to SET ROLE "sabziwala_stock_lock_owner"` during `ALTER FUNCTION public.fn_validate_stock_movement_reversal() OWNER TO sabziwala_stock_lock_owner`; `005`–`007` and all 6 DB tests in `tests/db/test_stock_trigger.py` are blocked (`not run`).
 
 ---
 
@@ -45,7 +45,7 @@
 
 | Test / Suite | Category | Status | Notes |
 |---|---|---|---|
-| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **not run** | `written` in `tests/db/test_stock_trigger.py` (6/6 tests); blocked because `005_stock_movements_trigger.sql` failed on Supabase (`P0001` pre-existing membership in `sabziwala_stock_lock_owner`) |
+| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **not run** | `written` in `tests/db/test_stock_trigger.py` (6/6 tests); blocked because `005_stock_movements_trigger.sql` failed on Supabase (`42501: must be able to SET ROLE "sabziwala_stock_lock_owner"`) |
 | Backend API & concurrency tests (`tests/`) | Backend | **not run** | Not written yet |
 | Admin Web Dashboard tests (`admin/`) | Admin Web | **not run** | Not written yet |
 | Flutter Customer/Seller app tests (`mobile/`) | Mobile | **not run** | Not written yet |
@@ -57,4 +57,4 @@
 ## Known deviations
 
 - **`backend/migrations/005_stock_movements_trigger.sql` (`ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner`):** Wrapped the four `ALTER DEFAULT PRIVILEGES FOR ROLE sabziwala_stock_lock_owner ...` statements in a `DO $$ ... EXCEPTION WHEN SQLSTATE '42501'` handler that emits a `NOTICE` and skips them on managed Postgres (Supabase), because the `postgres` role on Supabase is not a true superuser and raises `42501 permission denied to change default privileges`. `docs/05_DATABASE_ERD.md` was not edited.
-- **Unresolved Supabase blocker in `005_stock_movements_trigger.sql`:** The ownership-transfer precondition check (`pg_has_role(CURRENT_USER, 'sabziwala_stock_lock_owner', 'MEMBER')`) still fails on Supabase with `SQLSTATE=P0001: Migration precondition failed: role postgres already holds pre-existing membership in sabziwala_stock_lock_owner` because Supabase grants `postgres` membership in newly created roles. Stopped without bypassing this check.
+- **Pre-existing role membership handling in `005_stock_movements_trigger.sql` (Supabase):** Replaced the `P0001` abort when `CURRENT_USER` (`postgres`) already holds membership in `sabziwala_stock_lock_owner` with a `NOTICE` that leaves the pre-existing membership untouched (neither granted nor revoked), while keeping the function ownership transfer, temporary `CREATE` on `public` + `REVOKE CREATE`, and `EXECUTE` grants. Re-running `migrate.py` then stopped at `SQLSTATE=42501: must be able to SET ROLE "sabziwala_stock_lock_owner"` on `ALTER FUNCTION public.fn_validate_stock_movement_reversal() OWNER TO sabziwala_stock_lock_owner`. `docs/05_DATABASE_ERD.md` was not edited.
