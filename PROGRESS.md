@@ -1,7 +1,7 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Applied `sabziwala-005-fix.patch` to `backend/migrations/005_stock_movements_trigger.sql` and `tests/db/test_stock_trigger.py`, ran `python backend/migrate.py` (`005`–`007` all `[OK]`; `001`–`007` complete), updated `.env` `DATABASE_URL` to `sabziwala_api_role`, and ran `python -m pytest -v tests/db/test_stock_trigger.py` (`6 passed in 50.36s`).
-**Next:** Bootstrap FastAPI app, Auth/JWT/RBAC, Haversine discovery, & rate limiting (and optionally align `docs/05_DATABASE_ERD.md` §5 Item 3 with the `SET TRUE` + pre-transfer ACL order fix).
+**Last done:** Completed Task 1A — FastAPI foundation (`backend/app/`), Supabase ES256/RS256 JWKS auth, DB-backed RBAC & account status checks (`sabziwala_api_role`), canonical error envelope (`X-Request-ID`), `slowapi` rate limiting, `/health`, `/health/db`, and `GET /api/v1/auth/me`. Verified with `tests/api/` (`18 passed`) + `tests/db/test_stock_trigger.py` (`6 passed`) and live `uvicorn` smoke check.
+**Next:** Task 1B: geography + guest discovery (`cities`, `areas`, `locations/snap`, `discovery/shops`, shop detail endpoints with Haversine and 60/min guest rate limit). *(Plus optional real Supabase token smoke check on `GET /api/v1/auth/me` and tiny docs alignment for `05` §5 Item 3.)*
 **Blockers:** None.
 
 ---
@@ -15,7 +15,7 @@
 ### Phase 1 — Milestone 1: Database & FastAPI Backend (`03` §7.1)
 - [x] Run PostgreSQL migrations (`05` v1.7 — 37 tables, RLS, `sabziwala_api_role`, `SECURITY DEFINER` trigger)
 - [x] Run 6-part `sabziwala_api_role` integration test suite
-- [ ] Bootstrap FastAPI app, Auth/JWT/RBAC, Haversine discovery, & rate limiting
+- [ ] Bootstrap FastAPI app, Auth/JWT/RBAC, Haversine discovery, & rate limiting *(Task 1A FastAPI/Auth/RBAC/rate-limiting done; Haversine discovery next in Task 1B)*
 - [ ] Implement Seller onboarding, catalogue, dual stock, & Cart endpoints
 - [ ] Implement atomic Checkout (`Idempotency-Key`, 3-order cap), 16-state Order Engine, COD Handover, & Disputes
 - [ ] Implement Background Worker (timer poller, notification outbox/FCM, 60s monitor sweep) & Admin APIs
@@ -46,7 +46,7 @@
 | Test / Suite | Category | Status | Notes |
 |---|---|---|---|
 | `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **run - passed** | `tests/db/test_stock_trigger.py` — 6/6 passed (`50.36s`) on Supabase as `sabziwala_api_role` |
-| Backend API & concurrency tests (`tests/`) | Backend | **not run** | Not written yet |
+| Backend API & concurrency tests (`tests/`) | Backend | **run - passed** | `tests/api/` — 18/18 passed (`test_jwt_verification.py`, `test_auth_and_rbac.py`, `test_errors_and_rate_limit.py`); concurrency & feature tests to be added in upcoming tasks |
 | Admin Web Dashboard tests (`admin/`) | Admin Web | **not run** | Not written yet |
 | Flutter Customer/Seller app tests (`mobile/`) | Mobile | **not run** | Not written yet |
 
