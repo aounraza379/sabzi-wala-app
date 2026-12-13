@@ -9,3 +9,10 @@
    - LOW: setup/docs | MEDIUM: endpoints/screens | HIGH: migrations/locks/security | VERY HIGH: only after two failures.
 7. User is non-technical: explain in short plain-English bullets.
 8. End every task by: updating `PROGRESS.md`, running `git add` + `git commit`, and showing the exact `git push` command plus one command the user can run to verify.
+
+# Autonomy
+- Decide small things yourself (file names, library versions, test structure) and note them in PROGRESS.md.
+- Ask the user ONLY if: money, stock, or permission rules are unclear; a doc contradicts the DB; a migration or RLS change is needed; or something would delete data.
+- Work on a branch per task (task-<id>-<name>). Never commit to main. After the user's test run passes, the user merges.
+- Show real test output. Mark a test "passed" only if you ran it.
+- For HIGH-risk tasks (see list), finish with a section "Please have this reviewed" listing the files to send for review.

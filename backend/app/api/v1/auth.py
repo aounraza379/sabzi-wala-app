@@ -55,7 +55,6 @@ async def get_auth_me(
                 raise AppError(500, "INTERNAL_ERROR", "Failed to initialize user profile.")
 
         enforce_account_status(record)
-        request.state.user_id = str(record.id)
 
         if session_login:
             await session.execute(

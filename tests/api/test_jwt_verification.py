@@ -37,7 +37,7 @@ async def test_expired_jwt_returns_token_expired(local_es256_keys: LocalES256Key
     jwks_client = make_mock_jwks_client(local_es256_keys.jwks_payload)
     token = local_es256_keys.mint_token(
         sub=str(uuid.uuid4()),
-        exp_offset_seconds=-10,
+        exp_offset_seconds=-60,
         settings=settings,
     )
 
@@ -159,3 +159,74 @@ async def test_jwks_fetch_failure_uses_stale_cache(local_es256_keys: LocalES256K
     time.sleep(0.02)
     verified_2 = await verify_supabase_jwt(token, settings=settings, jwks_client=jwks_client)
     assert str(verified_2.sub) == uid
+
+
+async def test_iat_future_leeway_10s_accepted_120s_rejected(local_es256_keys: LocalES256Keys) -> None:
+    settings = get_settings()
+    jwks_client = make_mock_jwks_client(local_es256_keys.jwks_payload)
+    now = int(time.time())
+    uid = str(uuid.uuid4())
+
+    tok_10s = local_es256_keys.mint_token(
+        sub=uid,
+        extra_claims={"iat": now + 10},
+        settings=settings,
+    )
+    verified = await verify_supabase_jwt(tok_10s, settings=settings, jwks_client=jwks_client)
+    assert str(verified.sub) == uid
+
+    tok_120s = local_es256_keys.mint_token(
+        sub=uid,
+        extra_claims={"iat": now + 120},
+        settings=settings,
+    )
+    with pytest.raises(AppError) as exc_info:
+        await verify_supabase_jwt(tok_120s, settings=settings, jwks_client=jwks_client)
+    assert exc_info.value.status_code == 401
+    assert exc_info.value.code == "UNAUTHENTICATED"
+
+
+async def test_malformed_jwk_returns_401_not_500(local_es256_keys: LocalES256Keys) -> None:
+    settings = get_settings()
+    malformed_jwks = {
+        "keys": [
+            {
+                "kid": local_es256_keys.kid,
+                "kty": "EC",
+                "crv": "P-256",
+                "x": "!!!not-valid-base64!!!",
+                "y": "!!!not-valid-base64!!!",
+            }
+        ]
+    }
+    jwks_client = make_mock_jwks_client(malformed_jwks)
+    token = local_es256_keys.mint_token(sub=str(uuid.uuid4()), settings=settings)
+
+    with pytest.raises(AppError) as exc_info:
+        await verify_supabase_jwt(token, settings=settings, jwks_client=jwks_client)
+    assert exc_info.value.status_code == 401
+    assert exc_info.value.code == "UNAUTHENTICATED"
+
+
+async def test_jwks_failure_backoff_waits_30s(local_es256_keys: LocalES256Keys) -> None:
+    settings = get_settings()
+    fetch_calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal fetch_calls
+        fetch_calls += 1
+        raise httpx.ConnectError("Simulated outage", request=request)
+
+    jwks_client = JWKSClient(
+        "https://mock.supabase.local/auth/v1/.well-known/jwks.json",
+        failure_cooldown_seconds=30.0,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    token = local_es256_keys.mint_token(sub=str(uuid.uuid4()), settings=settings)
+
+    for _ in range(3):
+        with pytest.raises(AppError) as exc_info:
+            await verify_supabase_jwt(token, settings=settings, jwks_client=jwks_client)
+        assert exc_info.value.status_code == 401
+
+    assert fetch_calls == 1

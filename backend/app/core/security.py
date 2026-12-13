@@ -21,6 +21,8 @@ logger = logging.getLogger("sabziwala.security")
 ALLOWED_JWT_ALGORITHMS = frozenset({"ES256", "RS256"})
 JWKS_CACHE_TTL_SECONDS = 600.0
 JWKS_UNKNOWN_KID_COOLDOWN_SECONDS = 60.0
+JWKS_FETCH_FAILURE_COOLDOWN_SECONDS = 30.0
+JWT_LEEWAY_SECONDS = 30
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,7 +34,7 @@ class VerifiedJWT:
 
 
 class JWKSClient:
-    """Thread/async-safe JWKS cache with 10-minute TTL and 60s unknown-kid refetch cooldown."""
+    """Async-safe JWKS cache storing parsed keys with TTL, failure backoff, and unknown-kid cooldown."""
 
     def __init__(
         self,
@@ -40,18 +42,27 @@ class JWKSClient:
         *,
         ttl_seconds: float = JWKS_CACHE_TTL_SECONDS,
         unknown_kid_cooldown_seconds: float = JWKS_UNKNOWN_KID_COOLDOWN_SECONDS,
+        failure_cooldown_seconds: float = JWKS_FETCH_FAILURE_COOLDOWN_SECONDS,
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self._jwks_url = jwks_url
         self._ttl_seconds = ttl_seconds
         self._unknown_kid_cooldown = unknown_kid_cooldown_seconds
+        self._failure_cooldown = failure_cooldown_seconds
         self._http_client = http_client
-        self._keys_by_kid: dict[str, dict[str, Any]] = {}
+        self._keys_by_kid: dict[str, Any] = {}
         self._last_fetched_at: float = 0.0
         self._last_forced_refetch_at: float = 0.0
+        self._last_fetch_failure_at: float | None = None
         self._lock = asyncio.Lock()
 
-    async def _fetch_jwks(self) -> dict[str, dict[str, Any]]:
+    def _can_retry_after_failure(self, now: float) -> bool:
+        return (
+            self._last_fetch_failure_at is None
+            or (now - self._last_fetch_failure_at) >= self._failure_cooldown
+        )
+
+    async def _fetch_jwks(self) -> dict[str, Any]:
         if self._http_client is not None:
             resp = await self._http_client.get(self._jwks_url, timeout=5.0)
         else:
@@ -62,52 +73,63 @@ class JWKSClient:
         keys = payload.get("keys", [])
         if not isinstance(keys, list):
             raise ValueError("Invalid JWKS payload: 'keys' must be a list")
-        mapped: dict[str, dict[str, Any]] = {}
+        mapped: dict[str, Any] = {}
         for jwk in keys:
             if isinstance(jwk, dict) and isinstance(jwk.get("kid"), str) and jwk["kid"]:
-                mapped[jwk["kid"]] = jwk
+                try:
+                    mapped[jwk["kid"]] = PyJWK.from_dict(jwk).key
+                except Exception as exc:
+                    logger.warning(
+                        "Skipping malformed JWK for kid=%s (%s).",
+                        jwk["kid"],
+                        type(exc).__name__,
+                    )
         return mapped
 
     async def get_signing_key(self, kid: str) -> Any | None:
-        """Return PyJWT signing key for `kid`, refreshing cache when stale or on cooldown."""
+        """Return cached PyJWT signing key for `kid`, refreshing on TTL/unknown-kid with backoff."""
         now = time.monotonic()
         is_stale = (now - self._last_fetched_at) >= self._ttl_seconds
 
-        if not self._keys_by_kid or is_stale:
+        if (not self._keys_by_kid or is_stale) and self._can_retry_after_failure(now):
             async with self._lock:
                 now = time.monotonic()
                 is_stale = (now - self._last_fetched_at) >= self._ttl_seconds
-                if not self._keys_by_kid or is_stale:
+                if (not self._keys_by_kid or is_stale) and self._can_retry_after_failure(now):
                     try:
                         self._keys_by_kid = await self._fetch_jwks()
                         self._last_fetched_at = time.monotonic()
+                        self._last_fetch_failure_at = None
                     except Exception as exc:
+                        self._last_fetch_failure_at = time.monotonic()
                         logger.warning("JWKS fetch failed (%s); using cached keys if available.", type(exc).__name__)
                         if not self._keys_by_kid:
                             return None
 
-        jwk_dict = self._keys_by_kid.get(kid)
-        if jwk_dict is None:
+        signing_key = self._keys_by_kid.get(kid)
+        if signing_key is None:
             async with self._lock:
-                jwk_dict = self._keys_by_kid.get(kid)
-                if jwk_dict is None:
+                signing_key = self._keys_by_kid.get(kid)
+                if signing_key is None:
                     now = time.monotonic()
-                    if (now - self._last_forced_refetch_at) >= self._unknown_kid_cooldown:
+                    if (
+                        (now - self._last_forced_refetch_at) >= self._unknown_kid_cooldown
+                        and self._can_retry_after_failure(now)
+                    ):
                         self._last_forced_refetch_at = now
                         try:
                             self._keys_by_kid = await self._fetch_jwks()
                             self._last_fetched_at = time.monotonic()
+                            self._last_fetch_failure_at = None
                         except Exception as exc:
+                            self._last_fetch_failure_at = time.monotonic()
                             logger.warning(
                                 "JWKS forced refetch failed (%s); keeping cached keys.",
                                 type(exc).__name__,
                             )
-                        jwk_dict = self._keys_by_kid.get(kid)
+                        signing_key = self._keys_by_kid.get(kid)
 
-        if jwk_dict is None:
-            return None
-
-        return PyJWK.from_dict(jwk_dict).key
+        return signing_key
 
 
 async def verify_supabase_jwt(
@@ -142,7 +164,8 @@ async def verify_supabase_jwt(
             algorithms=[alg],
             audience="authenticated",
             issuer=expected_issuer,
-            options={"require": ["exp", "iss", "aud", "sub"]},
+            leeway=JWT_LEEWAY_SECONDS,
+            options={"require": ["exp", "iss", "aud", "sub"], "verify_iat": True},
         )
     except jwt.ExpiredSignatureError as exc:
         raise AppError(401, "TOKEN_EXPIRED", "Authentication token has expired.") from exc

@@ -61,10 +61,12 @@ async def get_verified_jwt(
     request: Request,
     settings: Settings = Depends(get_settings),
 ) -> VerifiedJWT:
-    """Verify incoming Bearer JWT against cached Supabase JWKS."""
+    """Verify incoming Bearer JWT against cached Supabase JWKS and set user_id for rate limiting."""
     token = extract_bearer_token(request)
     jwks_client: JWKSClient = request.app.state.jwks_client
-    return await verify_supabase_jwt(token, settings=settings, jwks_client=jwks_client)
+    verified = await verify_supabase_jwt(token, settings=settings, jwks_client=jwks_client)
+    request.state.user_id = str(verified.sub)
+    return verified
 
 
 def enforce_account_status(record: LoadedUserRecord) -> None:
