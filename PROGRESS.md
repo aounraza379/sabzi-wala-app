@@ -1,7 +1,7 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Completed Milestone M1 on branch `task-m1-single-transaction` (branched from `task-1b-geo-discovery-account`): `get_db` provides one transaction per request (`async with session.begin():`), removed all `begin()`/`begin_nested()`/`in_transaction()` branching from `api/v1/auth.py`, `api/v1/account.py`, and `services/anonymization.py`, committed account deletion Tx 1 before external Auth/Storage cleanup runs, verified empty `PATCH /account/addresses/{id}` returns `422 VALIDATION_ERROR`, added real-`get_db` persistence test `tests/api/test_persistence.py`, and switched SQLAlchemy's async driver in `backend/app/core/db.py` to pure-Python `postgresql+psycopg://` (`prepare_threshold=None` + Windows `WindowsSelectorEventLoopPolicy`). Verified with full `tests/api` (`34/34 passed`) + `tests/db` (`6/6 passed`) = **`40 passed`**.
-**Next:** Get HIGH-risk review on M1 (`task-m1-single-transaction`) and merge `task-1b-geo-discovery-account` + `task-m1-single-transaction` into `main`; then start Milestone M2 (Seller setup).
+**Last done:** Completed Milestone M2 (Seller setup, MEDIUM risk) on branch `task-m2-seller-setup` (branched from `main`): implemented `backend/app/services/storage.py` (5-min Supabase Storage signed upload URLs for private `verification-docs`, 2 MB & MIME validation), `backend/app/schemas/seller.py` (`Decimal` `ROUND_HALF_UP`, `model_fields_set` null clearing), `backend/app/api/v1/seller.py` (all 14 `06` §5 non-listing endpoints registered in `backend/app/api/v1/router.py`), and `tests/api/test_seller_setup.py`. Verified with `cd backend; python -c "import app.main"`, `tests/api/test_seller_setup.py` (`7/7 passed`), and full `tests/api` (`41/41 passed`).
+**Next:** Verify/review `task-m2-seller-setup`, merge into `main`, and start Milestone M3 (Catalogue + cart).
 **Blockers:** None.
 
 ---
@@ -46,7 +46,7 @@
 | Test / Suite | Category | Status | Notes |
 |---|---|---|---|
 | `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **run - passed** | `tests/db/test_stock_trigger.py` — 6/6 passed (`40 passed` combined run in `249.47s`) on Supabase as `sabziwala_api_role` |
-| Backend API & concurrency tests (`tests/`) | Backend | **run - passed** | `tests/api/` — 34/34 passed (`test_jwt_verification.py`, `test_auth_and_rbac.py`, `test_errors_and_rate_limit.py`, `test_geography_and_discovery.py`, `test_account_and_deletion.py`, `test_persistence.py` using real `get_db`) |
+| Backend API & concurrency tests (`tests/`) | Backend | **run - passed** | `tests/api/` — 41/41 passed (`test_jwt_verification.py`, `test_auth_and_rbac.py`, `test_errors_and_rate_limit.py`, `test_geography_and_discovery.py`, `test_account_and_deletion.py`, `test_persistence.py`, `test_seller_setup.py`) |
 | Admin Web Dashboard tests (`admin/`) | Admin Web | **not run** | Not written yet |
 | Flutter Customer/Seller app tests (`mobile/`) | Mobile | **not run** | Not written yet |
 
@@ -60,3 +60,7 @@
 - **Role membership & function ACL order in `005_stock_movements_trigger.sql` and `test_5_public_role_exposure` (Supabase / PG16+):** On PG16+, role creators (`postgres` on Supabase) hold `ADMIN` without `SET`, so `005_stock_movements_trigger.sql` temporarily grants `WITH INHERIT FALSE, SET TRUE` before `ALTER FUNCTION ... OWNER TO sabziwala_stock_lock_owner` and revokes that temporary grant immediately after; `REVOKE ALL` / `GRANT EXECUTE` on `fn_validate_stock_movement_reversal()` also runs *before* ownership transfer so `PUBLIC` does not retain `EXECUTE`. In `tests/db/test_stock_trigger.py`, `test_5_public_role_exposure` checks lowercase `"public"` as required by PostgreSQL privilege functions. `docs/05_DATABASE_ERD.md` §5 Item 3 was not edited yet.
 - **Task 1B low-risk implementation notes:** `SUPABASE_SERVICE_ROLE_KEY` is optional in `backend/app/core/config.py` (when unset, `POST /api/v1/account/deletion-request` still commits `Tx 1` DB anonymization, logs `ANONYMIZATION_CLEANUP_FAILED`, and returns `cleanup_status: "PENDING_ASYNC_RETRY"`). `DELETE /api/v1/account/device-tokens/{token_id}` soft-deactivates tokens (`is_active = FALSE`) for auditability. Public discovery endpoints omit `contact_phone` and `owner_full_name` (`PTS-05`). `GET /api/v1/sellers/{seller_id}/voice-catalogue` (`Phase 2 Seam`) and `[FYP Stretch]` weighted ranking were skipped per cut-line.
 - **Milestone M1 async driver switch (`backend/app/core/db.py`):** Normalized `DATABASE_URL` from `postgresql+asyncpg://` to pure-Python `postgresql+psycopg://` (dropping `prepared_statement_cache_size` and setting `connect_args={"prepare_threshold": None}` for Supavisor `:6543`, plus `asyncio.WindowsSelectorEventLoopPolicy()` on `win32`) because Windows Application Control blocked `asyncpg`'s compiled `protocol` extension. `.env` was not edited.
+- **Milestone M2 demo seller approval (before Admin APIs in M10):** To approve a test seller for local demo/testing using one SQL statement in the Supabase SQL Editor (replace `<seller_uuid>` with the `seller_id` returned by `POST /api/v1/seller/onboarding`):
+  ```sql
+  UPDATE public.seller_profiles SET verification_status = 'VERIFIED_ACTIVE', updated_at = NOW() WHERE id = '<seller_uuid>';
+  ```

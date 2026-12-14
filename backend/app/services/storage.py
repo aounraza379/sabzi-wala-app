@@ -1,0 +1,181 @@
+"""Supabase Storage signed upload URL helper for private verification documents (`06` §5)."""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from dataclasses import dataclass
+
+import httpx
+
+from app.core.config import Settings
+from app.core.errors import AppError
+
+logger = logging.getLogger("sabziwala.storage")
+
+VERIFICATION_DOCS_BUCKET = "verification-docs"
+MAX_VERIFICATION_DOC_BYTES = 2 * 1024 * 1024  # 2 MiB (2,097,152 bytes)
+SIGNED_UPLOAD_EXPIRES_SECONDS = 300
+ALLOWED_VERIFICATION_MIME_TYPES: dict[str, str] = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class SignedUploadUrlResult:
+    """Result returned by Supabase Storage signed upload URL generation."""
+
+    bucket: str
+    storage_path: str
+    upload_url: str
+    token: str | None
+    expires_in_seconds: int
+
+
+def validate_verification_doc_meta(mime_type: str, file_size_bytes: int) -> str:
+    """Validate verification document MIME type and size; return normalized MIME type."""
+    normalized_mime = mime_type.strip().lower()
+    if normalized_mime not in ALLOWED_VERIFICATION_MIME_TYPES:
+        raise AppError(
+            413,
+            "UNSUPPORTED_MEDIA_TYPE",
+            "Unsupported media type. Allowed types: image/jpeg, image/png, image/webp.",
+            details={
+                "mime_type": normalized_mime,
+                "allowed_mime_types": sorted(ALLOWED_VERIFICATION_MIME_TYPES.keys()),
+            },
+        )
+    if file_size_bytes <= 0:
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "file_size_bytes must be greater than 0.",
+            details={"file_size_bytes": file_size_bytes},
+        )
+    if file_size_bytes > MAX_VERIFICATION_DOC_BYTES:
+        raise AppError(
+            413,
+            "FILE_TOO_LARGE",
+            "Verification document exceeds the maximum allowed size of 2 MB.",
+            details={
+                "file_size_bytes": file_size_bytes,
+                "max_bytes": MAX_VERIFICATION_DOC_BYTES,
+            },
+        )
+    return normalized_mime
+
+
+def build_verification_doc_path(user_id: uuid.UUID, doc_type: str, mime_type: str) -> str:
+    """Build deterministic private bucket object path scoped to `sellers/{user_id}/...`."""
+    normalized_mime = mime_type.strip().lower()
+    ext = ALLOWED_VERIFICATION_MIME_TYPES[normalized_mime]
+    return f"sellers/{user_id}/{doc_type.lower()}/{uuid.uuid4()}.{ext}"
+
+
+def validate_owned_verification_path(user_id: uuid.UUID, storage_path: str) -> str:
+    """Ensure a submitted verification document storage_path is scoped to the caller."""
+    cleaned = storage_path.strip()
+    expected_prefix = f"sellers/{user_id}/"
+    if (
+        not cleaned.startswith(expected_prefix)
+        or len(cleaned) <= len(expected_prefix)
+        or ".." in cleaned
+        or "\\" in cleaned
+    ):
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "Invalid verification document storage_path.",
+            details={"storage_path": cleaned},
+        )
+    return cleaned
+
+
+def _resolve_signed_url(base_url: str, raw_url: str) -> str:
+    """Resolve relative Supabase Storage signed URLs against the project base URL."""
+    stripped = raw_url.strip()
+    if stripped.startswith(("http://", "https://")):
+        return stripped
+    if stripped.startswith("/storage/v1/"):
+        return f"{base_url}{stripped}"
+    if stripped.startswith("/"):
+        return f"{base_url}/storage/v1{stripped}"
+    return f"{base_url}/storage/v1/{stripped}"
+
+
+async def create_signed_verification_upload_url(
+    *,
+    storage_path: str,
+    settings: Settings,
+    http_client: httpx.AsyncClient | None = None,
+) -> SignedUploadUrlResult:
+    """Request a 5-minute signed upload URL from Supabase Storage using the service-role key."""
+    base_url = (settings.SUPABASE_URL or "").strip().rstrip("/")
+    service_key = (settings.SUPABASE_SERVICE_ROLE_KEY or "").strip()
+    if not base_url or not service_key:
+        raise AppError(
+            500,
+            "INTERNAL_ERROR",
+            "Storage signing is not configured on this server.",
+        )
+
+    endpoint = f"{base_url}/storage/v1/object/upload/sign/{VERIFICATION_DOCS_BUCKET}/{storage_path}"
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "x-upsert": "false",
+    }
+
+    try:
+        if http_client is not None:
+            resp = await http_client.post(endpoint, headers=headers)
+        else:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(endpoint, headers=headers)
+    except httpx.HTTPError as exc:
+        logger.warning("Supabase Storage signed upload URL request failed: %s", exc)
+        raise AppError(
+            500,
+            "INTERNAL_ERROR",
+            "Failed to generate signed upload URL.",
+        ) from exc
+
+    if resp.status_code < 200 or resp.status_code >= 300:
+        logger.warning(
+            "Supabase Storage signed upload URL returned HTTP %s",
+            resp.status_code,
+        )
+        raise AppError(
+            500,
+            "INTERNAL_ERROR",
+            "Failed to generate signed upload URL.",
+        )
+
+    try:
+        payload = resp.json()
+    except ValueError as exc:
+        raise AppError(
+            500,
+            "INTERNAL_ERROR",
+            "Invalid response from storage service.",
+        ) from exc
+
+    raw_url = payload.get("url") or payload.get("signedURL")
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        raise AppError(
+            500,
+            "INTERNAL_ERROR",
+            "Storage service response missing signed URL.",
+        )
+
+    token = payload.get("token")
+    resolved_url = _resolve_signed_url(base_url, raw_url)
+    return SignedUploadUrlResult(
+        bucket=VERIFICATION_DOCS_BUCKET,
+        storage_path=storage_path,
+        upload_url=resolved_url,
+        token=token if isinstance(token, str) else None,
+        expires_in_seconds=SIGNED_UPLOAD_EXPIRES_SECONDS,
+    )
