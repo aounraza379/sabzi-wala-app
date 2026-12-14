@@ -38,6 +38,7 @@ router = APIRouter(prefix="/cart", tags=["cart"])
 
 _TWO_DP = Decimal("0.01")
 _THREE_DP = Decimal("0.001")
+_MAX_CART_QTY = Decimal("9999999.999")
 
 
 def get_utc_now() -> datetime:
@@ -107,6 +108,16 @@ async def _evaluate_delivery_eligibility(
     pickup_eligible = bool(seller_row["pickup_enabled"])
     address_id: uuid.UUID = address_row["id"]
 
+    if seller_row["deleted_at"] is not None or seller_row["verification_status"] != "VERIFIED_ACTIVE":
+        return CartDeliveryEligibility(
+            address_id=address_id,
+            delivery_eligible=False,
+            pickup_eligible=False,
+            delivery_fee_pkr=None,
+            distance_km=None,
+            ineligible_reason="SELLER_INACTIVE",
+        )
+
     if not seller_row["delivery_enabled"]:
         return CartDeliveryEligibility(
             address_id=address_id,
@@ -162,9 +173,19 @@ async def _evaluate_delivery_eligibility(
         )
     ).scalar_one_or_none()
 
-    distance_km = round(float(dist_val), 2) if dist_val is not None else None
+    if dist_val is None:
+        return CartDeliveryEligibility(
+            address_id=address_id,
+            delivery_eligible=False,
+            pickup_eligible=pickup_eligible,
+            delivery_fee_pkr=None,
+            distance_km=None,
+            ineligible_reason="SELLER_INACTIVE",
+        )
+
+    distance_km = round(float(dist_val), 2)
     max_radius = seller_row["max_delivery_radius_km"]
-    if max_radius is not None and dist_val is not None and float(dist_val) > float(max_radius):
+    if max_radius is not None and float(dist_val) > float(max_radius):
         return CartDeliveryEligibility(
             address_id=address_id,
             delivery_eligible=False,
@@ -391,9 +412,11 @@ async def _hydrate_cart(
             seller_row=dict(seller_row),
             address_row=address_row,
         )
-        delivery_fee = delivery_eligibility.delivery_fee_pkr if delivery_eligibility.delivery_eligible else None
-    elif cart_row["fulfilment_type"] == "PICKUP":
+
+    if cart_row["fulfilment_type"] == "PICKUP":
         delivery_fee = Decimal("0.00")
+    elif delivery_eligibility is not None:
+        delivery_fee = delivery_eligibility.delivery_fee_pkr if delivery_eligibility.delivery_eligible else None
     elif seller_row["delivery_enabled"]:
         delivery_fee = Decimal(seller_row["default_delivery_fee_pkr"]).quantize(_TWO_DP, rounding=ROUND_HALF_UP)
     else:
@@ -746,7 +769,15 @@ async def merge_guest_cart(
     aggregated: dict[uuid.UUID, Decimal] = {}
     for item in payload.items:
         prev = aggregated.get(item.listing_id, Decimal("0.000"))
-        aggregated[item.listing_id] = (prev + item.quantity).quantize(_THREE_DP, rounding=ROUND_HALF_UP)
+        summed = (prev + item.quantity).quantize(_THREE_DP, rounding=ROUND_HALF_UP)
+        if summed > _MAX_CART_QTY:
+            raise AppError(
+                422,
+                "VALIDATION_ERROR",
+                "Combined item quantity exceeds maximum allowed quantity (9999999.999).",
+                details={"listing_id": str(item.listing_id), "quantity": str(summed)},
+            )
+        aggregated[item.listing_id] = summed
 
     distinct_ids = list(aggregated.keys())
 
@@ -937,6 +968,13 @@ async def merge_guest_cart(
                     )
                 )
                 merged_qty = stock_qty
+        elif merged_qty > _MAX_CART_QTY:
+            raise AppError(
+                422,
+                "VALIDATION_ERROR",
+                "Merged item quantity exceeds maximum allowed quantity (9999999.999).",
+                details={"listing_id": str(lid), "quantity": str(merged_qty)},
+            )
 
         await session.execute(
             text(

@@ -402,10 +402,57 @@ async def test_patch_listing_validation_ownership_and_invariants(
 
     app = _build_app(db_rollback_session, local_es256_keys)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-        # Customer without seller role -> 403 FORBIDDEN_ROLE
+        # Customer without seller role -> 403 FORBIDDEN_ROLE on GET and POST
         r = await client.get("/api/v1/seller/listings", headers=h_cust)
         assert r.status_code == 403
         assert r.json()["error"]["code"] == "FORBIDDEN_ROLE"
+
+        r = await client.post(
+            "/api/v1/seller/listings",
+            headers=h_cust,
+            json={
+                "seller_category_id": str(cat1),
+                "title_en": "Carrot",
+                "title_ur": "گاجر",
+                "price_pkr": "80.00",
+                "unit_type": "kg",
+                "stock_mode": "TOGGLE",
+            },
+        )
+        assert r.status_code == 403
+        assert r.json()["error"]["code"] == "FORBIDDEN_ROLE"
+
+        # POST with another seller's category -> 403 RESOURCE_OWNERSHIP_DENIED
+        r = await client.post(
+            "/api/v1/seller/listings",
+            headers=h1,
+            json={
+                "seller_category_id": str(cat2),
+                "title_en": "Carrot",
+                "title_ur": "گاجر",
+                "price_pkr": "80.00",
+                "unit_type": "kg",
+                "stock_mode": "TOGGLE",
+            },
+        )
+        assert r.status_code == 403
+        assert r.json()["error"]["code"] == "RESOURCE_OWNERSHIP_DENIED"
+
+        # POST with unit-aware normalized price overflow (100g max is 9999999.99) -> 422
+        r = await client.post(
+            "/api/v1/seller/listings",
+            headers=h1,
+            json={
+                "seller_category_id": str(cat1),
+                "title_en": "Gold Saffron",
+                "title_ur": "زعفران",
+                "price_pkr": "10000000.00",
+                "unit_type": "100g",
+                "stock_mode": "TOGGLE",
+            },
+        )
+        assert r.status_code == 422
+        assert r.json()["error"]["code"] == "VALIDATION_ERROR"
 
         # Suspended seller blocked on POST -> 403 SELLER_NOT_VERIFIED_ACTIVE
         r = await client.post(
@@ -470,12 +517,37 @@ async def test_patch_listing_validation_ownership_and_invariants(
             await client.patch(f"/api/v1/seller/listings/{lid}", headers=h1, json={"stock_mode": "NUMERICAL"})
         ).status_code == 422
 
+        # Bump global_products.current_version to 2 and resend SAME global_product_id on PATCH:
+        # must NOT silently bump acknowledged_global_version or clear has_newer_global_version
+        await db_rollback_session.execute(
+            text("UPDATE public.global_products SET current_version = 2 WHERE id = :gpid"),
+            {"gpid": gp_id},
+        )
+        r = await client.patch(
+            f"/api/v1/seller/listings/{lid}",
+            headers=h1,
+            json={"global_product_id": str(gp_id), "price_pkr": "50000000.00"},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["acknowledged_global_version"] == 1
+        assert r.json()["has_newer_global_version"] is True
+
+        # PATCH changing unit_type to 100g while price_pkr=50000000.00 overflows NUMERIC(12,4) -> 422
+        r = await client.patch(
+            f"/api/v1/seller/listings/{lid}",
+            headers=h1,
+            json={"unit_type": "100g"},
+        )
+        assert r.status_code == 422
+        assert r.json()["error"]["code"] == "VALIDATION_ERROR"
+
         # Switch custom -> kg (auto-clears custom_unit_label), TOGGLE -> NUMERICAL with qty=5, clear global_product_id
         r = await client.patch(
             f"/api/v1/seller/listings/{lid}",
             headers=h1,
             json={
                 "unit_type": "kg",
+                "price_pkr": "100.00",
                 "stock_mode": "NUMERICAL",
                 "stock_qty": "5.000",
                 "global_product_id": None,

@@ -15,6 +15,18 @@ StockMode = Literal["NUMERICAL", "TOGGLE"]
 _TWO_DP = Decimal("0.01")
 _THREE_DP = Decimal("0.001")
 
+MAX_PRICE_BY_UNIT: dict[str, Decimal] = {
+    "100g": Decimal("9999999.99"),
+    "250g": Decimal("24999999.99"),
+    "500g": Decimal("49999999.99"),
+}
+DEFAULT_MAX_PRICE_PKR = Decimal("99999999.99")
+
+
+def max_price_for_unit(unit_type: str) -> Decimal:
+    """Return max allowed price_pkr for unit_type so normalized_unit_price_pkr fits NUMERIC(12,4)."""
+    return MAX_PRICE_BY_UNIT.get(unit_type, DEFAULT_MAX_PRICE_PKR)
+
 
 def quantize_price(value: Decimal | None) -> Decimal | None:
     """Round PKR price to 2 decimal places using ROUND_HALF_UP."""
@@ -120,6 +132,10 @@ class SellerListingCreateRequest(BaseModel):
         else:
             if self.stock_qty is None or self.stock_qty < Decimal("0"):
                 raise ValueError("stock_qty is required and must be >= 0 when stock_mode is 'NUMERICAL'.")
+
+        max_price = max_price_for_unit(self.unit_type)
+        if self.price_pkr > max_price:
+            raise ValueError(f"price_pkr exceeds maximum allowed ({max_price}) for unit_type '{self.unit_type}'.")
 
         return self
 

@@ -25,6 +25,7 @@ from app.schemas.seller_listings import (
     SellerListingItem,
     SellerListingUpdateRequest,
     StockMode,
+    max_price_for_unit,
 )
 
 router = APIRouter(prefix="/seller/listings", tags=["seller-listings"])
@@ -471,7 +472,7 @@ async def update_seller_listing(
                 """
                 SELECT id, seller_id, global_product_id, acknowledged_global_version,
                        seller_category_id, marketplace_category_id,
-                       unit_type, custom_unit_label,
+                       price_pkr, unit_type, custom_unit_label,
                        stock_mode, stock_qty,
                        deleted_at
                 FROM public.seller_listings
@@ -506,21 +507,34 @@ async def update_seller_listing(
         updates["marketplace_category_id"] = payload.marketplace_category_id
 
     if "global_product_id" in fields_set:
-        if payload.global_product_id is None:
-            updates["global_product_id"] = None
-            updates["acknowledged_global_version"] = None
-        else:
-            gp_version = await _validate_active_global_product(session, payload.global_product_id)
-            updates["global_product_id"] = payload.global_product_id
-            updates["acknowledged_global_version"] = gp_version
+        if payload.global_product_id != existing["global_product_id"]:
+            if payload.global_product_id is None:
+                updates["global_product_id"] = None
+                updates["acknowledged_global_version"] = None
+            else:
+                gp_version = await _validate_active_global_product(session, payload.global_product_id)
+                updates["global_product_id"] = payload.global_product_id
+                updates["acknowledged_global_version"] = gp_version
 
     # 2. Simple scalar fields
     for col in ("title_en", "title_ur", "description_en", "description_ur", "image_path", "price_pkr", "seller_is_available"):
         if col in fields_set:
             updates[col] = getattr(payload, col)
 
-    # 3. Unit invariants
+    # 3. Unit & normalized-price invariants
     effective_unit_type = payload.unit_type if "unit_type" in fields_set else existing["unit_type"]
+    effective_price_pkr = (
+        payload.price_pkr if "price_pkr" in fields_set and payload.price_pkr is not None else Decimal(existing["price_pkr"])
+    )
+    max_price = max_price_for_unit(str(effective_unit_type))
+    if effective_price_pkr > max_price:
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            f"price_pkr exceeds maximum allowed ({max_price}) for unit_type '{effective_unit_type}'.",
+            details={"unit_type": str(effective_unit_type), "max_price_pkr": str(max_price)},
+        )
+
     if "unit_type" in fields_set:
         updates["unit_type"] = payload.unit_type
 

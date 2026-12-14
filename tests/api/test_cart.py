@@ -237,6 +237,7 @@ async def test_cart_crud_live_availability_totals_and_clock(
 ) -> None:
     city_id, areas = await _get_fsd_city_and_areas(db_rollback_session)
     cust_uid = await _seed_user(db_rollback_session, roles=("customer",))
+    other_cust_uid = await _seed_user(db_rollback_session, roles=("customer",))
     seller_only_uid = await _seed_user(db_rollback_session, roles=("seller",))
     sid, cat_id, lid = await _seed_seller_with_listing(
         db_rollback_session,
@@ -247,6 +248,13 @@ async def test_cart_crud_live_availability_totals_and_clock(
         stock_qty=Decimal("5.000"),
         default_delivery_fee_pkr=Decimal("40.00"),
         min_order_amount_pkr=Decimal("200.00"),
+    )
+    unavail_lid = await _add_listing(
+        db_rollback_session,
+        seller_id=sid,
+        category_id=cat_id,
+        title_en="Unavailable Spinach",
+        seller_is_available=False,
     )
     # Seed opening hours for Monday (dow=0): 09:00..18:00 Asia/Karachi
     await db_rollback_session.execute(
@@ -260,6 +268,7 @@ async def test_cart_crud_live_availability_totals_and_clock(
     )
 
     h_cust = {"Authorization": f"Bearer {local_es256_keys.mint_token(sub=str(cust_uid))}"}
+    h_other_cust = {"Authorization": f"Bearer {local_es256_keys.mint_token(sub=str(other_cust_uid))}"}
     h_seller_only = {"Authorization": f"Bearer {local_es256_keys.mint_token(sub=str(seller_only_uid))}"}
 
     # Monday 2026-12-14 07:00 UTC == 12:00 Asia/Karachi (OPEN)
@@ -267,10 +276,26 @@ async def test_cart_crud_live_availability_totals_and_clock(
     app = _build_app(db_rollback_session, local_es256_keys, fixed_now=open_utc)
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-        # Role gate: seller-only without customer role -> 403
-        r = await client.get("/api/v1/cart", headers=h_seller_only)
-        assert r.status_code == 403
-        assert r.json()["error"]["code"] == "FORBIDDEN_ROLE"
+        # Role gate: seller-only without customer role -> 403 FORBIDDEN_ROLE on all 5 cart endpoints
+        for method, path, body in (
+            ("GET", "/api/v1/cart", None),
+            ("PUT", "/api/v1/cart/items", {"listing_id": str(lid), "quantity": "1.000"}),
+            ("DELETE", f"/api/v1/cart/items/{lid}", None),
+            ("DELETE", "/api/v1/cart", None),
+            ("POST", "/api/v1/cart/merge", {"items": []}),
+        ):
+            r = await client.request(method, path, headers=h_seller_only, json=body)
+            assert r.status_code == 403, f"{method} {path} returned {r.status_code}"
+            assert r.json()["error"]["code"] == "FORBIDDEN_ROLE"
+
+        # Unavailable listing on PUT /api/v1/cart/items -> 409 ITEM_UNAVAILABLE
+        r = await client.put(
+            "/api/v1/cart/items",
+            headers=h_cust,
+            json={"listing_id": str(unavail_lid), "quantity": "1.000"},
+        )
+        assert r.status_code == 409
+        assert r.json()["error"]["code"] == "ITEM_UNAVAILABLE"
 
         # Empty cart -> 200
         r = await client.get("/api/v1/cart", headers=h_cust)
@@ -340,6 +365,16 @@ async def test_cart_crud_live_availability_totals_and_clock(
         assert r.status_code == 200
         assert r.json()["seller"]["is_currently_open"] is False
         assert r.json()["seller"]["closed_reason_badge"] == "OUTSIDE_OPENING_HOURS"
+
+        # Cross-customer cart isolation: Customer B cannot delete Customer A's item or cart
+        r = await client.delete(f"/api/v1/cart/items/{lid}", headers=h_other_cust)
+        assert r.status_code == 404
+        r = await client.delete("/api/v1/cart", headers=h_other_cust)
+        assert r.status_code == 200
+        # Customer A's cart is still intact
+        r = await client.get("/api/v1/cart", headers=h_cust)
+        assert r.status_code == 200
+        assert len(r.json()["items"]) == 1
 
         # Delete item -> deletes empty cart header
         r = await client.delete(f"/api/v1/cart/items/{lid}", headers=h_cust)
@@ -487,6 +522,30 @@ async def test_cart_delivery_eligibility_and_address_ownership(
         assert r.json()["delivery_eligibility"]["delivery_eligible"] is False
         assert r.json()["delivery_eligibility"]["ineligible_reason"] == "OUTSIDE_DELIVERY_RADIUS"
 
+        # PICKUP cart with ?address_id= keeps delivery_fee_pkr == 0.00
+        assert (
+            await client.put(
+                "/api/v1/cart/items",
+                headers=h_cust,
+                json={"listing_id": str(lid), "quantity": "1.000", "fulfilment_type": "PICKUP"},
+            )
+        ).status_code == 200
+        r = await client.get(f"/api/v1/cart?address_id={addr_ok}", headers=h_cust)
+        assert r.status_code == 200
+        assert r.json()["fulfilment_type"] == "PICKUP"
+        assert Decimal(r.json()["delivery_fee_pkr"]) == Decimal("0.00")
+        assert r.json()["delivery_eligibility"]["delivery_eligible"] is True
+
+        # Suspended seller -> delivery_eligible=False, ineligible_reason="SELLER_INACTIVE"
+        await db_rollback_session.execute(
+            text("UPDATE public.seller_profiles SET verification_status = 'SUSPENDED' WHERE id = :sid"),
+            {"sid": sid},
+        )
+        r = await client.get(f"/api/v1/cart?address_id={addr_ok}", headers=h_cust)
+        assert r.status_code == 200
+        assert r.json()["delivery_eligibility"]["delivery_eligible"] is False
+        assert r.json()["delivery_eligibility"]["ineligible_reason"] == "SELLER_INACTIVE"
+
 
 @pytest.mark.asyncio
 async def test_cart_merge_dedup_clamp_skip_and_conflict(
@@ -504,6 +563,14 @@ async def test_cart_merge_dedup_clamp_skip_and_conflict(
         category_id=cat_a,
         title_en="Paused Item",
         seller_is_available=False,
+    )
+    lid_a_toggle = await _add_listing(
+        db_rollback_session,
+        seller_id=sid_a,
+        category_id=cat_a,
+        title_en="Toggle Coriander",
+        stock_mode="TOGGLE",
+        stock_qty=None,
     )
     sid_b, _, lid_b1 = await _seed_seller_with_listing(
         db_rollback_session, city_id=city_id, area_id=areas[0], shop_name_en="Shop B", stock_qty=Decimal("4.000")
@@ -565,6 +632,35 @@ async def test_cart_merge_dedup_clamp_skip_and_conflict(
         assert Decimal(m["warnings"][0]["requested_quantity"]) == Decimal("6.500")
         assert Decimal(m["warnings"][0]["applied_quantity"]) == Decimal("5.000")
         assert Decimal(m["cart"]["items"][0]["quantity"]) == Decimal("5.000")
+
+        # 4b. TOGGLE listing NUMERIC(10,3) overflow (> 9999999.999) returns 422 VALIDATION_ERROR (not 500)
+        r = await client.post(
+            "/api/v1/cart/merge",
+            headers=h_cust,
+            json={
+                "items": [
+                    {"listing_id": str(lid_a_toggle), "quantity": "6000000.000"},
+                    {"listing_id": str(lid_a_toggle), "quantity": "5000000.000"},
+                ]
+            },
+        )
+        assert r.status_code == 422
+        assert r.json()["error"]["code"] == "VALIDATION_ERROR"
+
+        assert (
+            await client.put(
+                "/api/v1/cart/items",
+                headers=h_cust,
+                json={"listing_id": str(lid_a_toggle), "quantity": "6000000.000"},
+            )
+        ).status_code == 200
+        r = await client.post(
+            "/api/v1/cart/merge",
+            headers=h_cust,
+            json={"items": [{"listing_id": str(lid_a_toggle), "quantity": "5000000.000"}]},
+        )
+        assert r.status_code == 422
+        assert r.json()["error"]["code"] == "VALIDATION_ERROR"
 
         # 5. Cross-seller merge: 409 without switch, 200 with confirm_seller_switch=True
         r = await client.post(
