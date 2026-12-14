@@ -100,6 +100,8 @@ class SellerOnboardingRequest(BaseModel):
     def _validate_fulfilment_and_strings(self) -> SellerOnboardingRequest:
         if not self.pickup_enabled and not self.delivery_enabled:
             raise ValueError("At least one of pickup_enabled or delivery_enabled must be true.")
+        if self.max_delivery_radius_km is not None and self.max_delivery_radius_km <= Decimal("0"):
+            raise ValueError("max_delivery_radius_km must be at least 0.01.")
         for field_name in ("shop_name_en", "shop_name_ur", "owner_full_name", "contact_phone", "shop_address"):
             if not getattr(self, field_name).strip():
                 raise ValueError(f"{field_name} cannot be blank.")
@@ -214,6 +216,8 @@ class SellerProfileUpdateRequest(BaseModel):
                     raise ValueError(f"{field_name} cannot be null.")
                 if isinstance(val, str) and not val.strip():
                     raise ValueError(f"{field_name} cannot be blank.")
+        if self.max_delivery_radius_km is not None and self.max_delivery_radius_km <= Decimal("0"):
+            raise ValueError("max_delivery_radius_km must be at least 0.01.")
         return self
 
 
@@ -265,6 +269,13 @@ class OpeningHourSlotInput(BaseModel):
     day_of_week: int = Field(..., ge=0, le=6)
     open_time: time
     close_time: time
+
+    @field_validator("open_time", "close_time", mode="after")
+    @classmethod
+    def _reject_tz_aware_time(cls, value: time) -> time:
+        if value.tzinfo is not None:
+            raise ValueError("Time values must not include a timezone offset.")
+        return value
 
     @model_validator(mode="after")
     def _validate_range(self) -> OpeningHourSlotInput:

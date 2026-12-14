@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy import text
@@ -212,12 +213,27 @@ async def onboard_seller(
     # Rank 1 lock on user_profiles to serialize onboarding per user.
     user_row = (
         await session.execute(
-            text("SELECT id FROM public.user_profiles WHERE id = :uid FOR UPDATE"),
+            text(
+                """
+                SELECT id, anonymized_at, is_banned, is_restricted, restriction_until
+                FROM public.user_profiles
+                WHERE id = :uid
+                FOR UPDATE
+                """
+            ),
             {"uid": current_user.id},
         )
-    ).first()
+    ).mappings().first()
     if user_row is None:
         raise AppError(404, "RESOURCE_NOT_FOUND", "User profile not found.")
+    if user_row["anonymized_at"] is not None:
+        raise AppError(403, "ACCOUNT_ANONYMIZED", "This account has been anonymized.")
+    if user_row["is_banned"]:
+        raise AppError(403, "ACCOUNT_BANNED", "This account has been banned.")
+    if user_row["is_restricted"]:
+        restriction_until = user_row["restriction_until"]
+        if restriction_until is None or restriction_until > datetime.now(timezone.utc):
+            raise AppError(403, "ACCOUNT_RESTRICTED", "This account is currently restricted.")
 
     existing_seller = (
         await session.execute(

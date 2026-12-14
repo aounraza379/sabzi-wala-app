@@ -596,6 +596,15 @@ async def test_profile_availability_hours_and_service_areas(
         )
         assert r_no_fulfil.status_code == 422
 
+        # Radius that rounds to 0.00 after 2-decimal quantization -> 422 (not 500 CheckViolation)
+        r_tiny_radius = await client.patch(
+            "/api/v1/seller/profile",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"max_delivery_radius_km": "0.001"},
+        )
+        assert r_tiny_radius.status_code == 422
+        assert r_tiny_radius.json()["error"]["code"] == "VALIDATION_ERROR"
+
         # Valid profile PATCH setting fees + nullable fields, then clearing nullable fields with explicit null
         r_prof1 = await client.patch(
             "/api/v1/seller/profile",
@@ -674,13 +683,21 @@ async def test_profile_availability_hours_and_service_areas(
         assert r_avail_clear.json()["vacation_start_date"] is None
         assert r_avail_clear.json()["vacation_end_date"] is None
 
-        # Opening hours: close <= open -> 422; overlap -> 422; valid adjacent slots -> 200
+        # Opening hours: close <= open -> 422; tz-aware time -> 422; overlap -> 422; valid adjacent slots -> 200
         r_bad_range = await client.put(
             "/api/v1/seller/opening-hours",
             headers={"Authorization": f"Bearer {token}"},
             json={"slots": [{"day_of_week": 1, "open_time": "14:00:00", "close_time": "14:00:00"}]},
         )
         assert r_bad_range.status_code == 422
+
+        r_tz_aware = await client.put(
+            "/api/v1/seller/opening-hours",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"slots": [{"day_of_week": 1, "open_time": "08:00:00Z", "close_time": "17:00:00"}]},
+        )
+        assert r_tz_aware.status_code == 422
+        assert r_tz_aware.json()["error"]["code"] == "VALIDATION_ERROR"
 
         r_overlap = await client.put(
             "/api/v1/seller/opening-hours",
