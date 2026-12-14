@@ -2,20 +2,39 @@
 
 from __future__ import annotations
 
+import asyncio
+import sys
 from collections.abc import AsyncIterator
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import Settings
 
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+
+def _normalize_psycopg_async_url(raw_url: str) -> str:
+    """Normalize DATABASE_URL to postgresql+psycopg:// and drop asyncpg-only query params."""
+    url = raw_url.strip()
+    if url.startswith("postgresql+asyncpg://"):
+        url = "postgresql+psycopg://" + url[len("postgresql+asyncpg://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
+
+    parsed = urlparse(url)
+    query_items = [(k, v) for k, v in parse_qsl(parsed.query) if k != "prepared_statement_cache_size"]
+    return urlunparse(parsed._replace(query=urlencode(query_items)))
+
 
 def create_db_engine(settings: Settings) -> AsyncEngine:
-    """Create the asyncpg engine configured for Supavisor transaction pooling (:6543)."""
+    """Create the pure-Python psycopg async engine configured for Supavisor pooling (:6543)."""
     return create_async_engine(
-        settings.DATABASE_URL,
+        _normalize_psycopg_async_url(settings.DATABASE_URL),
         isolation_level="READ COMMITTED",
-        connect_args={"statement_cache_size": 0},
+        connect_args={"prepare_threshold": None},
         pool_pre_ping=True,
     )
 
