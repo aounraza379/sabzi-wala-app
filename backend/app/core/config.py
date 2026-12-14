@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     SUPABASE_URL: str
     SUPABASE_JWKS_URL: str
+    SUPABASE_SERVICE_ROLE_KEY: str | None = None
     ADMIN_WEB_URL: str
     TRUST_PROXY_HEADERS: bool = False
 
