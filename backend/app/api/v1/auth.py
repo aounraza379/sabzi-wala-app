@@ -26,46 +26,44 @@ async def get_auth_me(
     session: AsyncSession = Depends(get_db),
 ) -> AuthMeResponse:
     """Hydrate or fetch the caller's profile, active roles, and seller status."""
-    tx_ctx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx_ctx:
+    record = await load_user_record(session, verified_jwt.sub)
+    if record is None:
+        await session.execute(
+            text(
+                """
+                INSERT INTO public.user_profiles (id, email)
+                VALUES (:user_id, :email)
+                ON CONFLICT (id) DO NOTHING
+                """
+            ),
+            {"user_id": verified_jwt.sub, "email": verified_jwt.email},
+        )
+        await session.execute(
+            text(
+                """
+                INSERT INTO public.user_roles (user_id, role, granted_by)
+                VALUES (:user_id, 'customer', NULL)
+                ON CONFLICT (user_id, role) WHERE revoked_at IS NULL DO NOTHING
+                """
+            ),
+            {"user_id": verified_jwt.sub},
+        )
         record = await load_user_record(session, verified_jwt.sub)
         if record is None:
-            await session.execute(
-                text(
-                    """
-                    INSERT INTO public.user_profiles (id, email)
-                    VALUES (:user_id, :email)
-                    ON CONFLICT (id) DO NOTHING
-                    """
-                ),
-                {"user_id": verified_jwt.sub, "email": verified_jwt.email},
-            )
-            await session.execute(
-                text(
-                    """
-                    INSERT INTO public.user_roles (user_id, role, granted_by)
-                    VALUES (:user_id, 'customer', NULL)
-                    ON CONFLICT (user_id, role) WHERE revoked_at IS NULL DO NOTHING
-                    """
-                ),
-                {"user_id": verified_jwt.sub},
-            )
-            record = await load_user_record(session, verified_jwt.sub)
-            if record is None:
-                raise AppError(500, "INTERNAL_ERROR", "Failed to initialize user profile.")
+            raise AppError(500, "INTERNAL_ERROR", "Failed to initialize user profile.")
 
-        enforce_account_status(record)
+    enforce_account_status(record)
 
-        if session_login:
-            await session.execute(
-                text(
-                    """
-                    INSERT INTO public.user_security_events (user_id, event_type)
-                    VALUES (:user_id, 'LOGIN_SUCCESS')
-                    """
-                ),
-                {"user_id": record.id},
-            )
+    if session_login:
+        await session.execute(
+            text(
+                """
+                INSERT INTO public.user_security_events (user_id, event_type)
+                VALUES (:user_id, 'LOGIN_SUCCESS')
+                """
+            ),
+            {"user_id": record.id},
+        )
 
     return AuthMeResponse(
         user_id=record.id,

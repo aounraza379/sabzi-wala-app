@@ -103,21 +103,19 @@ async def update_profile(
         set_clauses.append("preferred_language = :preferred_language")
         params["preferred_language"] = payload.preferred_language
 
-    tx_ctx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx_ctx:
-        row = (
-            await session.execute(
-                text(
-                    f"""
-                    UPDATE public.user_profiles
-                    SET {", ".join(set_clauses)}
-                    WHERE id = :uid
-                    RETURNING id, full_name, email, contact_phone, preferred_language, updated_at
-                    """
-                ),
-                params,
-            )
-        ).mappings().first()
+    row = (
+        await session.execute(
+            text(
+                f"""
+                UPDATE public.user_profiles
+                SET {", ".join(set_clauses)}
+                WHERE id = :uid
+                RETURNING id, full_name, email, contact_phone, preferred_language, updated_at
+                """
+            ),
+            params,
+        )
+    ).mappings().first()
 
     if row is None:
         raise AppError(404, "RESOURCE_NOT_FOUND", "User profile not found.")
@@ -142,29 +140,27 @@ async def upsert_device_token(
     session: AsyncSession = Depends(get_db),
 ) -> DeviceTokenResponse:
     """Upsert caller's FCM device token (`is_active = TRUE, last_seen_at = NOW()`)."""
-    tx_ctx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx_ctx:
-        row = (
-            await session.execute(
-                text(
-                    """
-                    INSERT INTO public.user_device_tokens (user_id, fcm_token, platform, is_active, last_seen_at)
-                    VALUES (:uid, :fcm_token, :platform, TRUE, NOW())
-                    ON CONFLICT (fcm_token) DO UPDATE
-                    SET user_id = EXCLUDED.user_id,
-                        platform = EXCLUDED.platform,
-                        is_active = TRUE,
-                        last_seen_at = NOW()
-                    RETURNING id, user_id, fcm_token, platform, is_active, last_seen_at, created_at
-                    """
-                ),
-                {
-                    "uid": current_user.id,
-                    "fcm_token": payload.fcm_token,
-                    "platform": payload.platform,
-                },
-            )
-        ).mappings().one()
+    row = (
+        await session.execute(
+            text(
+                """
+                INSERT INTO public.user_device_tokens (user_id, fcm_token, platform, is_active, last_seen_at)
+                VALUES (:uid, :fcm_token, :platform, TRUE, NOW())
+                ON CONFLICT (fcm_token) DO UPDATE
+                SET user_id = EXCLUDED.user_id,
+                    platform = EXCLUDED.platform,
+                    is_active = TRUE,
+                    last_seen_at = NOW()
+                RETURNING id, user_id, fcm_token, platform, is_active, last_seen_at, created_at
+                """
+            ),
+            {
+                "uid": current_user.id,
+                "fcm_token": payload.fcm_token,
+                "platform": payload.platform,
+            },
+        )
+    ).mappings().one()
 
     return DeviceTokenResponse(
         id=row["id"],
@@ -187,34 +183,32 @@ async def deactivate_device_token(
     session: AsyncSession = Depends(get_db),
 ) -> DeviceTokenDeleteResponse:
     """Deactivate caller's device FCM token on sign-out (owner only)."""
-    tx_ctx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx_ctx:
-        existing = (
-            await session.execute(
-                text(
-                    """
-                    SELECT id, user_id
-                    FROM public.user_device_tokens
-                    WHERE id = :token_id
-                    """
-                ),
-                {"token_id": token_id},
-            )
-        ).mappings().first()
-        if existing is None:
-            raise AppError(404, "RESOURCE_NOT_FOUND", "Device token not found.")
-        assert_owner(existing["user_id"], current_user.id, "You do not own this device token.")
-
+    existing = (
         await session.execute(
             text(
                 """
-                UPDATE public.user_device_tokens
-                SET is_active = FALSE
+                SELECT id, user_id
+                FROM public.user_device_tokens
                 WHERE id = :token_id
                 """
             ),
             {"token_id": token_id},
         )
+    ).mappings().first()
+    if existing is None:
+        raise AppError(404, "RESOURCE_NOT_FOUND", "Device token not found.")
+    assert_owner(existing["user_id"], current_user.id, "You do not own this device token.")
+
+    await session.execute(
+        text(
+            """
+            UPDATE public.user_device_tokens
+            SET is_active = FALSE
+            WHERE id = :token_id
+            """
+        ),
+        {"token_id": token_id},
+    )
 
     return DeviceTokenDeleteResponse(id=token_id, is_active=False)
 
@@ -279,20 +273,18 @@ async def record_password_changed(
     ip_address = get_client_ip(request)
     user_agent = request.headers.get("User-Agent")
 
-    tx_ctx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx_ctx:
-        row = (
-            await session.execute(
-                text(
-                    """
-                    INSERT INTO public.user_security_events (user_id, event_type, ip_address, user_agent)
-                    VALUES (:uid, 'PASSWORD_CHANGED', :ip_address, :user_agent)
-                    RETURNING id, event_type, created_at
-                    """
-                ),
-                {"uid": current_user.id, "ip_address": ip_address, "user_agent": user_agent},
-            )
-        ).mappings().one()
+    row = (
+        await session.execute(
+            text(
+                """
+                INSERT INTO public.user_security_events (user_id, event_type, ip_address, user_agent)
+                VALUES (:uid, 'PASSWORD_CHANGED', :ip_address, :user_agent)
+                RETURNING id, event_type, created_at
+                """
+            ),
+            {"uid": current_user.id, "ip_address": ip_address, "user_agent": user_agent},
+        )
+    ).mappings().one()
 
     return PasswordChangedEventResponse(
         id=row["id"],
@@ -375,46 +367,44 @@ async def create_address(
         session, city_id=payload.city_id, area_id=payload.area_id
     )
 
-    tx_ctx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx_ctx:
-        if payload.is_default:
-            await session.execute(
-                text(
-                    """
-                    UPDATE public.user_addresses
-                    SET is_default = FALSE
-                    WHERE user_id = :uid AND is_default = TRUE AND deleted_at IS NULL
-                    """
-                ),
-                {"uid": current_user.id},
-            )
+    if payload.is_default:
+        await session.execute(
+            text(
+                """
+                UPDATE public.user_addresses
+                SET is_default = FALSE
+                WHERE user_id = :uid AND is_default = TRUE AND deleted_at IS NULL
+                """
+            ),
+            {"uid": current_user.id},
+        )
 
-        row = (
-            await session.execute(
-                text(
-                    """
-                    INSERT INTO public.user_addresses (
-                        user_id, city_id, area_id, label, street_address, landmark, lat, lng, is_default
-                    )
-                    VALUES (
-                        :uid, :city_id, :area_id, :label, :street_address, :landmark, :lat, :lng, :is_default
-                    )
-                    RETURNING id, user_id, city_id, area_id, label, street_address, landmark, lat, lng, is_default, created_at
-                    """
-                ),
-                {
-                    "uid": current_user.id,
-                    "city_id": payload.city_id,
-                    "area_id": payload.area_id,
-                    "label": payload.label.strip(),
-                    "street_address": payload.street_address.strip(),
-                    "landmark": payload.landmark.strip() if payload.landmark is not None else None,
-                    "lat": payload.lat,
-                    "lng": payload.lng,
-                    "is_default": payload.is_default,
-                },
-            )
-        ).mappings().one()
+    row = (
+        await session.execute(
+            text(
+                """
+                INSERT INTO public.user_addresses (
+                    user_id, city_id, area_id, label, street_address, landmark, lat, lng, is_default
+                )
+                VALUES (
+                    :uid, :city_id, :area_id, :label, :street_address, :landmark, :lat, :lng, :is_default
+                )
+                RETURNING id, user_id, city_id, area_id, label, street_address, landmark, lat, lng, is_default, created_at
+                """
+            ),
+            {
+                "uid": current_user.id,
+                "city_id": payload.city_id,
+                "area_id": payload.area_id,
+                "label": payload.label.strip(),
+                "street_address": payload.street_address.strip(),
+                "landmark": payload.landmark.strip() if payload.landmark is not None else None,
+                "lat": payload.lat,
+                "lng": payload.lng,
+                "is_default": payload.is_default,
+            },
+        )
+    ).mappings().one()
 
     return AddressItem(
         id=row["id"],
@@ -444,87 +434,88 @@ async def update_address(
     session: AsyncSession = Depends(get_db),
 ) -> AddressItem:
     """Update a saved address or atomically switch `is_default = TRUE` (owner only)."""
-    tx_ctx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx_ctx:
-        existing = (
-            await session.execute(
-                text(
-                    """
-                    SELECT id, user_id, city_id, area_id, deleted_at
-                    FROM public.user_addresses
-                    WHERE id = :address_id
-                    FOR UPDATE
-                    """
-                ),
-                {"address_id": address_id},
-            )
-        ).mappings().first()
+    existing = (
+        await session.execute(
+            text(
+                """
+                SELECT id, user_id, city_id, area_id, deleted_at
+                FROM public.user_addresses
+                WHERE id = :address_id
+                FOR UPDATE
+                """
+            ),
+            {"address_id": address_id},
+        )
+    ).mappings().first()
 
-        if existing is None or existing["deleted_at"] is not None:
-            raise AppError(404, "RESOURCE_NOT_FOUND", "Address not found.")
-        assert_owner(existing["user_id"], current_user.id, "You do not own this address.")
+    if existing is None or existing["deleted_at"] is not None:
+        raise AppError(404, "RESOURCE_NOT_FOUND", "Address not found.")
+    assert_owner(existing["user_id"], current_user.id, "You do not own this address.")
 
-        target_city_id = payload.city_id if payload.city_id is not None else existing["city_id"]
-        target_area_id = payload.area_id if payload.area_id is not None else existing["area_id"]
-        area_name_en, area_name_ur = await _validate_active_area_city(
-            session, city_id=target_city_id, area_id=target_area_id
+    target_city_id = payload.city_id if payload.city_id is not None else existing["city_id"]
+    target_area_id = payload.area_id if payload.area_id is not None else existing["area_id"]
+    area_name_en, area_name_ur = await _validate_active_area_city(
+        session, city_id=target_city_id, area_id=target_area_id
+    )
+
+    if payload.is_default is True:
+        await session.execute(
+            text(
+                """
+                UPDATE public.user_addresses
+                SET is_default = FALSE
+                WHERE user_id = :uid
+                  AND is_default = TRUE
+                  AND deleted_at IS NULL
+                  AND id <> :address_id
+                """
+            ),
+            {"uid": current_user.id, "address_id": address_id},
         )
 
-        if payload.is_default is True:
-            await session.execute(
-                text(
-                    """
-                    UPDATE public.user_addresses
-                    SET is_default = FALSE
-                    WHERE user_id = :uid
-                      AND is_default = TRUE
-                      AND deleted_at IS NULL
-                      AND id <> :address_id
-                    """
-                ),
-                {"uid": current_user.id, "address_id": address_id},
-            )
+    set_clauses: list[str] = []
+    params: dict[str, object] = {"address_id": address_id}
+    if payload.city_id is not None:
+        set_clauses.append("city_id = :city_id")
+        params["city_id"] = payload.city_id
+    if payload.area_id is not None:
+        set_clauses.append("area_id = :area_id")
+        params["area_id"] = payload.area_id
+    if payload.label is not None:
+        set_clauses.append("label = :label")
+        params["label"] = payload.label.strip()
+    if payload.street_address is not None:
+        set_clauses.append("street_address = :street_address")
+        params["street_address"] = payload.street_address.strip()
+    if payload.landmark is not None:
+        set_clauses.append("landmark = :landmark")
+        params["landmark"] = payload.landmark.strip()
+    if payload.lat is not None:
+        set_clauses.append("lat = :lat")
+        params["lat"] = payload.lat
+    if payload.lng is not None:
+        set_clauses.append("lng = :lng")
+        params["lng"] = payload.lng
+    if payload.is_default is not None:
+        set_clauses.append("is_default = :is_default")
+        params["is_default"] = payload.is_default
 
-        set_clauses: list[str] = []
-        params: dict[str, object] = {"address_id": address_id}
-        if payload.city_id is not None:
-            set_clauses.append("city_id = :city_id")
-            params["city_id"] = payload.city_id
-        if payload.area_id is not None:
-            set_clauses.append("area_id = :area_id")
-            params["area_id"] = payload.area_id
-        if payload.label is not None:
-            set_clauses.append("label = :label")
-            params["label"] = payload.label.strip()
-        if payload.street_address is not None:
-            set_clauses.append("street_address = :street_address")
-            params["street_address"] = payload.street_address.strip()
-        if payload.landmark is not None:
-            set_clauses.append("landmark = :landmark")
-            params["landmark"] = payload.landmark.strip()
-        if payload.lat is not None:
-            set_clauses.append("lat = :lat")
-            params["lat"] = payload.lat
-        if payload.lng is not None:
-            set_clauses.append("lng = :lng")
-            params["lng"] = payload.lng
-        if payload.is_default is not None:
-            set_clauses.append("is_default = :is_default")
-            params["is_default"] = payload.is_default
+    if not set_clauses:
+        raise AppError(422, "VALIDATION_ERROR", "At least one address field must be provided.")
 
-        row = (
-            await session.execute(
-                text(
-                    f"""
-                    UPDATE public.user_addresses
-                    SET {", ".join(set_clauses)}
-                    WHERE id = :address_id
-                    RETURNING id, user_id, city_id, area_id, label, street_address, landmark, lat, lng, is_default, created_at
-                    """
-                ),
-                params,
-            )
-        ).mappings().one()
+    row = (
+        await session.execute(
+            text(
+                f"""
+                UPDATE public.user_addresses
+                SET {", ".join(set_clauses)}
+                WHERE id = :address_id
+                RETURNING id, user_id, city_id, area_id, label, street_address, landmark, lat, lng, is_default, created_at
+                """
+            ),
+            params,
+        )
+    ).mappings().one()
 
     return AddressItem(
         id=row["id"],
@@ -553,39 +544,37 @@ async def delete_address(
     session: AsyncSession = Depends(get_db),
 ) -> AddressDeleteResponse:
     """Soft-delete caller's saved address (`deleted_at = NOW(), is_default = FALSE`)."""
-    tx_ctx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx_ctx:
-        existing = (
-            await session.execute(
-                text(
-                    """
-                    SELECT id, user_id, deleted_at
-                    FROM public.user_addresses
-                    WHERE id = :address_id
-                    FOR UPDATE
-                    """
-                ),
-                {"address_id": address_id},
-            )
-        ).mappings().first()
+    existing = (
+        await session.execute(
+            text(
+                """
+                SELECT id, user_id, deleted_at
+                FROM public.user_addresses
+                WHERE id = :address_id
+                FOR UPDATE
+                """
+            ),
+            {"address_id": address_id},
+        )
+    ).mappings().first()
 
-        if existing is None or existing["deleted_at"] is not None:
-            raise AppError(404, "RESOURCE_NOT_FOUND", "Address not found.")
-        assert_owner(existing["user_id"], current_user.id, "You do not own this address.")
+    if existing is None or existing["deleted_at"] is not None:
+        raise AppError(404, "RESOURCE_NOT_FOUND", "Address not found.")
+    assert_owner(existing["user_id"], current_user.id, "You do not own this address.")
 
-        deleted_at = (
-            await session.execute(
-                text(
-                    """
-                    UPDATE public.user_addresses
-                    SET deleted_at = NOW(), is_default = FALSE
-                    WHERE id = :address_id
-                    RETURNING deleted_at
-                    """
-                ),
-                {"address_id": address_id},
-            )
-        ).scalar_one()
+    deleted_at = (
+        await session.execute(
+            text(
+                """
+                UPDATE public.user_addresses
+                SET deleted_at = NOW(), is_default = FALSE
+                WHERE id = :address_id
+                RETURNING deleted_at
+                """
+            ),
+            {"address_id": address_id},
+        )
+    ).scalar_one()
 
     return AddressDeleteResponse(id=address_id, deleted_at=deleted_at)
 
@@ -612,6 +601,8 @@ async def request_account_deletion(
         ip_address=ip_address,
         user_agent=user_agent,
     )
+    # Commit Tx 1 BEFORE external Supabase Auth & Storage cleanup runs (`06` §3.1).
+    await session.commit()
 
     cleanup_status = await cleanup_runner(tx_result, settings)
     return AccountDeletionResponse(

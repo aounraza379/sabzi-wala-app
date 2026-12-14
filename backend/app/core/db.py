@@ -26,7 +26,11 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
 
 
 async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
-    """Yield an AsyncSession from app.state.session_factory."""
+    """Yield an AsyncSession inside one transaction per request.
+
+    Commits automatically when the request succeeds and rolls back on any error.
+    """
     session_factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
     async with session_factory() as session:
-        yield session
+        async with session.begin():
+            yield session

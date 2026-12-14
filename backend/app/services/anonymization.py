@@ -40,287 +40,289 @@ async def execute_anonymization_tx(
     user_agent: str | None = None,
     now_utc: datetime | None = None,
 ) -> AnonymizationTxResult:
-    """Execute Tx 1 atomically: lock rows, check blocking orders/disputes, scrub PII."""
+    """Execute Tx 1 inside the caller's transaction: lock rows, check blockers, scrub PII.
+
+    The caller is responsible for committing the session BEFORE invoking
+    `run_post_commit_external_cleanup`.
+    """
     ts = now_utc or datetime.now(timezone.utc)
-    tx_ctx = session.begin_nested() if session.in_transaction() else session.begin()
 
-    async with tx_ctx:
-        # 1. Lock user_profiles FOR UPDATE
-        profile_row = (
-            await session.execute(
-                text(
-                    """
-                    SELECT id, anonymized_at
-                    FROM public.user_profiles
-                    WHERE id = :uid
-                    FOR UPDATE
-                    """
-                ),
-                {"uid": user_id},
-            )
-        ).mappings().first()
+    # 1. Lock user_profiles FOR UPDATE
+    profile_row = (
+        await session.execute(
+            text(
+                """
+                SELECT id, anonymized_at
+                FROM public.user_profiles
+                WHERE id = :uid
+                FOR UPDATE
+                """
+            ),
+            {"uid": user_id},
+        )
+    ).mappings().first()
 
-        if profile_row is None:
-            raise AppError(404, "RESOURCE_NOT_FOUND", "User profile not found.")
-        if profile_row["anonymized_at"] is not None:
-            raise AppError(403, "ACCOUNT_ANONYMIZED", "This account has already been anonymized.")
+    if profile_row is None:
+        raise AppError(404, "RESOURCE_NOT_FOUND", "User profile not found.")
+    if profile_row["anonymized_at"] is not None:
+        raise AppError(403, "ACCOUNT_ANONYMIZED", "This account has already been anonymized.")
 
-        # 2. If seller_profiles exists, lock seller_profiles FOR UPDATE
-        seller_row = (
-            await session.execute(
-                text(
-                    """
-                    SELECT id
-                    FROM public.seller_profiles
-                    WHERE user_id = :uid
-                    FOR UPDATE
-                    """
-                ),
-                {"uid": user_id},
-            )
-        ).mappings().first()
-        seller_id: uuid.UUID | None = seller_row["id"] if seller_row is not None else None
+    # 2. If seller_profiles exists, lock seller_profiles FOR UPDATE
+    seller_row = (
+        await session.execute(
+            text(
+                """
+                SELECT id
+                FROM public.seller_profiles
+                WHERE user_id = :uid
+                FOR UPDATE
+                """
+            ),
+            {"uid": user_id},
+        )
+    ).mappings().first()
+    seller_id: uuid.UUID | None = seller_row["id"] if seller_row is not None else None
 
-        # 3. Blocking gate check across orders & disputes
-        if seller_id is not None:
-            party_filter = "(customer_id = :uid OR seller_id = :seller_id)"
-            blocking_params: dict[str, object] = {"uid": user_id, "seller_id": seller_id}
-        else:
-            party_filter = "customer_id = :uid"
-            blocking_params = {"uid": user_id}
+    # 3. Blocking gate check across orders & disputes
+    if seller_id is not None:
+        party_filter = "(customer_id = :uid OR seller_id = :seller_id)"
+        blocking_params: dict[str, object] = {"uid": user_id, "seller_id": seller_id}
+    else:
+        party_filter = "customer_id = :uid"
+        blocking_params = {"uid": user_id}
 
-        blocking_orders = (
-            await session.execute(
-                text(
-                    f"""
-                    SELECT id
-                    FROM public.orders
-                    WHERE {party_filter}
-                      AND (
-                          order_status NOT IN (
-                              'COMPLETED',
-                              'REJECTED',
-                              'EXPIRED_NO_RESPONSE',
-                              'CANCELLED',
-                              'FAILED_HANDOVER'
-                          )
-                          OR complaint_open = TRUE
-                          OR payment_status IN ('DISCREPANCY_REPORTED', 'UNDER_ADMIN_INVESTIGATION')
+    blocking_orders = (
+        await session.execute(
+            text(
+                f"""
+                SELECT id
+                FROM public.orders
+                WHERE {party_filter}
+                  AND (
+                      order_status NOT IN (
+                          'COMPLETED',
+                          'REJECTED',
+                          'EXPIRED_NO_RESPONSE',
+                          'CANCELLED',
+                          'FAILED_HANDOVER'
                       )
+                      OR complaint_open = TRUE
+                      OR payment_status IN ('DISCREPANCY_REPORTED', 'UNDER_ADMIN_INVESTIGATION')
+                  )
+                ORDER BY created_at ASC, id ASC
+                """
+            ),
+            blocking_params,
+        )
+    ).scalars().all()
+
+    if blocking_orders:
+        blocking_order_ids = [str(oid) for oid in blocking_orders]
+        complaint_ids = (
+            await session.execute(
+                text(
+                    """
+                    SELECT id
+                    FROM public.order_complaints
+                    WHERE order_id = ANY(:order_ids)
+                      AND status IN ('OPEN', 'UNDER_ADMIN_REVIEW')
                     ORDER BY created_at ASC, id ASC
                     """
                 ),
-                blocking_params,
+                {"order_ids": list(blocking_orders)},
             )
         ).scalars().all()
-
-        if blocking_orders:
-            blocking_order_ids = [str(oid) for oid in blocking_orders]
-            complaint_ids = (
-                await session.execute(
-                    text(
-                        """
-                        SELECT id
-                        FROM public.order_complaints
-                        WHERE order_id = ANY(:order_ids)
-                          AND status IN ('OPEN', 'UNDER_ADMIN_REVIEW')
-                        ORDER BY created_at ASC, id ASC
-                        """
-                    ),
-                    {"order_ids": list(blocking_orders)},
-                )
-            ).scalars().all()
-            discrepancy_ids = (
-                await session.execute(
-                    text(
-                        """
-                        SELECT id
-                        FROM public.cod_discrepancies
-                        WHERE order_id = ANY(:order_ids)
-                          AND status IN ('DISCREPANCY_REPORTED', 'UNDER_ADMIN_INVESTIGATION')
-                        ORDER BY created_at ASC, id ASC
-                        """
-                    ),
-                    {"order_ids": list(blocking_orders)},
-                )
-            ).scalars().all()
-            blocking_dispute_ids = [str(did) for did in (*complaint_ids, *discrepancy_ids)]
-            raise AppError(
-                409,
-                "DELETION_BLOCKED_ACTIVE_ORDERS_OR_DISPUTES",
-                "Account cannot be deleted while active orders or open disputes exist.",
-                details={
-                    "blocking_order_ids": blocking_order_ids,
-                    "blocking_dispute_ids": blocking_dispute_ids,
-                },
+        discrepancy_ids = (
+            await session.execute(
+                text(
+                    """
+                    SELECT id
+                    FROM public.cod_discrepancies
+                    WHERE order_id = ANY(:order_ids)
+                      AND status IN ('DISCREPANCY_REPORTED', 'UNDER_ADMIN_INVESTIGATION')
+                    ORDER BY created_at ASC, id ASC
+                    """
+                ),
+                {"order_ids": list(blocking_orders)},
             )
+        ).scalars().all()
+        blocking_dispute_ids = [str(did) for did in (*complaint_ids, *discrepancy_ids)]
+        raise AppError(
+            409,
+            "DELETION_BLOCKED_ACTIVE_ORDERS_OR_DISPUTES",
+            "Account cannot be deleted while active orders or open disputes exist.",
+            details={
+                "blocking_order_ids": blocking_order_ids,
+                "blocking_dispute_ids": blocking_dispute_ids,
+            },
+        )
 
-        # 4. Customer & shared account anonymization
+    # 4. Customer & shared account anonymization
+    await session.execute(
+        text(
+            """
+            UPDATE public.user_roles
+            SET revoked_at = :ts
+            WHERE user_id = :uid AND revoked_at IS NULL
+            """
+        ),
+        {"uid": user_id, "ts": ts},
+    )
+    await session.execute(
+        text(
+            """
+            UPDATE public.user_device_tokens
+            SET is_active = FALSE
+            WHERE user_id = :uid AND is_active = TRUE
+            """
+        ),
+        {"uid": user_id},
+    )
+    await session.execute(
+        text("DELETE FROM public.carts WHERE customer_id = :uid"),
+        {"uid": user_id},
+    )
+    await session.execute(
+        text(
+            """
+            UPDATE public.user_addresses
+            SET street_address = '[REDACTED]',
+                landmark = NULL,
+                lat = NULL,
+                lng = NULL,
+                is_default = FALSE,
+                deleted_at = COALESCE(deleted_at, :ts),
+                anonymized_at = :ts
+            WHERE user_id = :uid AND anonymized_at IS NULL
+            """
+        ),
+        {"uid": user_id, "ts": ts},
+    )
+    await session.execute(
+        text(
+            """
+            UPDATE public.user_profiles
+            SET full_name = 'Deleted User',
+                email = NULL,
+                contact_phone = NULL,
+                deletion_requested_at = COALESCE(deletion_requested_at, :ts),
+                deleted_at = COALESCE(deleted_at, :ts),
+                anonymized_at = :ts,
+                updated_at = :ts
+            WHERE id = :uid
+            """
+        ),
+        {"uid": user_id, "ts": ts},
+    )
+    await session.execute(
+        text(
+            """
+            UPDATE public.orders
+            SET customer_contact_phone = NULL,
+                delivery_address_snapshot = CASE
+                    WHEN delivery_address_snapshot IS NOT NULL THEN '{"anonymized": true}'::jsonb
+                    ELSE NULL
+                END,
+                updated_at = :ts
+            WHERE customer_id = :uid
+            """
+        ),
+        {"uid": user_id, "ts": ts},
+    )
+
+    # 5. Seller PII anonymization & shop deactivation (if seller_profiles exists)
+    storage_paths: list[str] = []
+    if seller_id is not None:
         await session.execute(
             text(
                 """
-                UPDATE public.user_roles
-                SET revoked_at = :ts
-                WHERE user_id = :uid AND revoked_at IS NULL
-                """
-            ),
-            {"uid": user_id, "ts": ts},
-        )
-        await session.execute(
-            text(
-                """
-                UPDATE public.user_device_tokens
-                SET is_active = FALSE
-                WHERE user_id = :uid AND is_active = TRUE
-                """
-            ),
-            {"uid": user_id},
-        )
-        await session.execute(
-            text("DELETE FROM public.carts WHERE customer_id = :uid"),
-            {"uid": user_id},
-        )
-        await session.execute(
-            text(
-                """
-                UPDATE public.user_addresses
-                SET street_address = '[REDACTED]',
-                    landmark = NULL,
+                UPDATE public.seller_profiles
+                SET owner_full_name = NULL,
+                    contact_phone = NULL,
+                    shop_address = NULL,
                     lat = NULL,
                     lng = NULL,
-                    is_default = FALSE,
-                    deleted_at = COALESCE(deleted_at, :ts),
-                    anonymized_at = :ts
-                WHERE user_id = :uid AND anonymized_at IS NULL
-                """
-            ),
-            {"uid": user_id, "ts": ts},
-        )
-        await session.execute(
-            text(
-                """
-                UPDATE public.user_profiles
-                SET full_name = 'Deleted User',
-                    email = NULL,
-                    contact_phone = NULL,
-                    deletion_requested_at = COALESCE(deletion_requested_at, :ts),
+                    is_manually_open = FALSE,
+                    verification_status = 'SUSPENDED',
                     deleted_at = COALESCE(deleted_at, :ts),
                     anonymized_at = :ts,
                     updated_at = :ts
-                WHERE id = :uid
+                WHERE id = :seller_id
                 """
             ),
-            {"uid": user_id, "ts": ts},
+            {"seller_id": seller_id, "ts": ts},
         )
         await session.execute(
             text(
                 """
-                UPDATE public.orders
-                SET customer_contact_phone = NULL,
-                    delivery_address_snapshot = CASE
-                        WHEN delivery_address_snapshot IS NOT NULL THEN '{"anonymized": true}'::jsonb
-                        ELSE NULL
-                    END,
+                UPDATE public.seller_listings
+                SET seller_is_available = FALSE,
+                    deleted_at = COALESCE(deleted_at, :ts),
                     updated_at = :ts
-                WHERE customer_id = :uid
+                WHERE seller_id = :seller_id
                 """
             ),
-            {"uid": user_id, "ts": ts},
+            {"seller_id": seller_id, "ts": ts},
         )
-
-        # 5. Seller PII anonymization & shop deactivation (if seller_profiles exists)
-        storage_paths: list[str] = []
-        if seller_id is not None:
-            await session.execute(
-                text(
-                    """
-                    UPDATE public.seller_profiles
-                    SET owner_full_name = NULL,
-                        contact_phone = NULL,
-                        shop_address = NULL,
-                        lat = NULL,
-                        lng = NULL,
-                        is_manually_open = FALSE,
-                        verification_status = 'SUSPENDED',
-                        deleted_at = COALESCE(deleted_at, :ts),
-                        anonymized_at = :ts,
-                        updated_at = :ts
-                    WHERE id = :seller_id
-                    """
-                ),
-                {"seller_id": seller_id, "ts": ts},
-            )
-            await session.execute(
-                text(
-                    """
-                    UPDATE public.seller_listings
-                    SET seller_is_available = FALSE,
-                        deleted_at = COALESCE(deleted_at, :ts),
-                        updated_at = :ts
-                    WHERE seller_id = :seller_id
-                    """
-                ),
-                {"seller_id": seller_id, "ts": ts},
-            )
-            await session.execute(
-                text(
-                    """
-                    UPDATE public.seller_categories
-                    SET is_active = FALSE,
-                        deleted_at = COALESCE(deleted_at, :ts)
-                    WHERE seller_id = :seller_id
-                    """
-                ),
-                {"seller_id": seller_id, "ts": ts},
-            )
-            await session.execute(
-                text("DELETE FROM public.seller_opening_hours WHERE seller_id = :seller_id"),
-                {"seller_id": seller_id},
-            )
-            await session.execute(
-                text("DELETE FROM public.seller_service_areas WHERE seller_id = :seller_id"),
-                {"seller_id": seller_id},
-            )
-            await session.execute(
-                text("DELETE FROM public.carts WHERE seller_id = :seller_id"),
-                {"seller_id": seller_id},
-            )
-            await session.execute(
-                text(
-                    """
-                    UPDATE public.seller_verification_requests
-                    SET status = 'SUPERSEDED'
-                    WHERE seller_id = :seller_id AND status = 'PENDING'
-                    """
-                ),
-                {"seller_id": seller_id},
-            )
-            storage_paths = list(
-                (
-                    await session.execute(
-                        text(
-                            """
-                            SELECT storage_path
-                            FROM public.seller_verification_documents
-                            WHERE seller_id = :seller_id
-                            ORDER BY created_at ASC
-                            """
-                        ),
-                        {"seller_id": seller_id},
-                    )
-                ).scalars().all()
-            )
-
-        # 6. Audit security event
         await session.execute(
             text(
                 """
-                INSERT INTO public.user_security_events (user_id, event_type, ip_address, user_agent)
-                VALUES (:uid, 'ACCOUNT_ANONYMIZED', :ip_address, :user_agent)
+                UPDATE public.seller_categories
+                SET is_active = FALSE,
+                    deleted_at = COALESCE(deleted_at, :ts)
+                WHERE seller_id = :seller_id
                 """
             ),
-            {"uid": user_id, "ip_address": ip_address, "user_agent": user_agent},
+            {"seller_id": seller_id, "ts": ts},
         )
+        await session.execute(
+            text("DELETE FROM public.seller_opening_hours WHERE seller_id = :seller_id"),
+            {"seller_id": seller_id},
+        )
+        await session.execute(
+            text("DELETE FROM public.seller_service_areas WHERE seller_id = :seller_id"),
+            {"seller_id": seller_id},
+        )
+        await session.execute(
+            text("DELETE FROM public.carts WHERE seller_id = :seller_id"),
+            {"seller_id": seller_id},
+        )
+        await session.execute(
+            text(
+                """
+                UPDATE public.seller_verification_requests
+                SET status = 'SUPERSEDED'
+                WHERE seller_id = :seller_id AND status = 'PENDING'
+                """
+            ),
+            {"seller_id": seller_id},
+        )
+        storage_paths = list(
+            (
+                await session.execute(
+                    text(
+                        """
+                        SELECT storage_path
+                        FROM public.seller_verification_documents
+                        WHERE seller_id = :seller_id
+                        ORDER BY created_at ASC
+                        """
+                    ),
+                    {"seller_id": seller_id},
+                )
+            ).scalars().all()
+        )
+
+    # 6. Audit security event
+    await session.execute(
+        text(
+            """
+            INSERT INTO public.user_security_events (user_id, event_type, ip_address, user_agent)
+            VALUES (:uid, 'ACCOUNT_ANONYMIZED', :ip_address, :user_agent)
+            """
+        ),
+        {"uid": user_id, "ip_address": ip_address, "user_agent": user_agent},
+    )
 
     return AnonymizationTxResult(
         user_id=user_id,

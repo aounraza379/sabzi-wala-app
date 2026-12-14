@@ -1,8 +1,8 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Completed Task 1B on branch `task-1b-geo-discovery-account` — Geography & Guest Discovery (`06` §4: `cities`, `cities/{city_id}/areas`, `locations/snap`, 2-tier open-first Haversine `discovery/shops`, shop detail, storefront listings, bilingual EN/UR/Roman-Urdu search, global-product price compare, verified shop reviews) + Account endpoints (`06` §3: `profile`, `device-tokens`, `security-events`, `addresses`, and atomic `deletion-request` with post-commit bounded-retry external cleanup). Verified with full `tests/api/` suite (`33 passed`).
-**Next:** Task 2 — Seller onboarding/profile/availability/hours/areas + hybrid catalogue/dual stock + customer cart (`06` §5–§6). *(Note: review Task 1B account deletion files before merging `task-1b-geo-discovery-account` into `main`.)*
-**Blockers:** None.
+**Last done:** Implemented Milestone M1 on branch `task-m1-single-transaction` (branched from `task-1b-geo-discovery-account`): `get_db` now provides one transaction per request (`async with session.begin():`), removed all `begin()`/`begin_nested()`/`in_transaction()` branching from `api/v1/auth.py`, `api/v1/account.py`, and `services/anonymization.py`, committed account deletion Tx 1 before external Auth/Storage cleanup runs, ensured empty `PATCH /account/addresses/{id}` returns `422 VALIDATION_ERROR`, and added real-`get_db` persistence test `tests/api/test_persistence.py`.
+**Next:** Unblock `asyncpg` DLL loading on this Windows machine (or approve switching async driver to pure-Python `psycopg`), re-run `tests/api` to verify all 34 tests pass, get HIGH-risk review on M1, and then merge `task-1b-geo-discovery-account` + `task-m1-single-transaction`.
+**Blockers:** Windows Application Control is blocking `asyncpg`'s compiled extension (`asyncpg/protocol/protocol.cp311-win_amd64.pyd`), causing 16 DB-backed tests in `tests/api/` to fail/error at engine creation (`ImportError: DLL load failed while importing protocol: An Application Control policy has blocked this file`). `tests/db/test_stock_trigger.py` (which uses pure-Python `psycopg`) passed `6/6`.
 
 ---
 
@@ -45,8 +45,8 @@
 
 | Test / Suite | Category | Status | Notes |
 |---|---|---|---|
-| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **run - passed** | `tests/db/test_stock_trigger.py` — 6/6 passed (`50.36s`) on Supabase as `sabziwala_api_role` |
-| Backend API & concurrency tests (`tests/`) | Backend | **run - passed** | `tests/api/` — 33/33 passed (`test_jwt_verification.py`, `test_auth_and_rbac.py`, `test_errors_and_rate_limit.py`, `test_geography_and_discovery.py`, `test_account_and_deletion.py`); concurrency & order tests to be added in Tasks 3–4 |
+| `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **run - passed** | `tests/db/test_stock_trigger.py` — 6/6 passed (`43.08s`) on Supabase as `sabziwala_api_role` |
+| Backend API & concurrency tests (`tests/`) | Backend | **run - failed** | `tests/api/` — `18 passed, 2 failed, 14 errors` (`10.74s`): all 16 DB-backed tests blocked by Windows Application Control on `asyncpg/protocol` DLL; all 18 non-DB tests passed |
 | Admin Web Dashboard tests (`admin/`) | Admin Web | **not run** | Not written yet |
 | Flutter Customer/Seller app tests (`mobile/`) | Mobile | **not run** | Not written yet |
 

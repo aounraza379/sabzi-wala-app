@@ -223,6 +223,15 @@ async def test_addresses_crud_atomic_default_and_ownership(
         assert r_a2.status_code == 201
         a2_id = r_a2.json()["id"]
 
+        # Empty PATCH body must return 422 VALIDATION_ERROR (never 500)
+        r_empty_patch = await client.patch(
+            f"/api/v1/account/addresses/{a2_id}",
+            headers={"Authorization": f"Bearer {token}"},
+            json={},
+        )
+        assert r_empty_patch.status_code == 422
+        assert r_empty_patch.json()["error"]["code"] == "VALIDATION_ERROR"
+
         r_patch = await client.patch(
             f"/api/v1/account/addresses/{a2_id}",
             headers={"Authorization": f"Bearer {token}"},
