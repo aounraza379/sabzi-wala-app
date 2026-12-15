@@ -3,19 +3,26 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass
 
 import httpx
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 
 logger = logging.getLogger("sabziwala.storage")
 
 VERIFICATION_DOCS_BUCKET = "verification-docs"
+DISPUTE_EVIDENCE_BUCKET = "dispute-evidence"
+ALLOWED_DOWNLOAD_BUCKETS: frozenset[str] = frozenset(
+    {VERIFICATION_DOCS_BUCKET, DISPUTE_EVIDENCE_BUCKET}
+)
+_SAFE_STORAGE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 MAX_VERIFICATION_DOC_BYTES = 2 * 1024 * 1024  # 2 MiB (2,097,152 bytes)
 SIGNED_UPLOAD_EXPIRES_SECONDS = 300
+SIGNED_DOWNLOAD_EXPIRES_SECONDS = 300
 ALLOWED_VERIFICATION_MIME_TYPES: dict[str, str] = {
     "image/jpeg": "jpg",
     "image/png": "png",
@@ -179,3 +186,88 @@ async def create_signed_verification_upload_url(
         token=token if isinstance(token, str) else None,
         expires_in_seconds=SIGNED_UPLOAD_EXPIRES_SECONDS,
     )
+
+
+def is_safe_storage_path(storage_path: str) -> bool:
+    """Return True iff every `/`-separated path segment is strictly safe (`^[A-Za-z0-9._-]+$`, no `.` or `..`)."""
+    if not storage_path or storage_path.startswith("/") or storage_path.endswith("/"):
+        return False
+    if "\\" in storage_path:
+        return False
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in storage_path):
+        return False
+    segments = storage_path.split("/")
+    for seg in segments:
+        if not seg or seg in (".", "..") or not _SAFE_STORAGE_SEGMENT_RE.fullmatch(seg):
+            return False
+    return True
+
+
+async def create_signed_download_url(
+    *,
+    bucket: str,
+    storage_path: str,
+    settings: Settings | None = None,
+    expires_in_seconds: int = SIGNED_DOWNLOAD_EXPIRES_SECONDS,
+    http_client: httpx.AsyncClient | None = None,
+) -> str | None:
+    """Request a short-lived signed download URL from Supabase Storage.
+
+    Returns ``None`` when ``SUPABASE_SERVICE_ROLE_KEY`` / ``SUPABASE_URL`` is unset,
+    when the bucket or storage_path fails strict allow-list/segment validation,
+    or when signing fails, so order detail views degrade gracefully.
+    """
+    if bucket not in ALLOWED_DOWNLOAD_BUCKETS:
+        logger.warning("Rejected signed download URL request for disallowed bucket: %r", bucket)
+        return None
+    if not is_safe_storage_path(storage_path):
+        logger.warning("Rejected signed download URL request for unsafe storage_path.")
+        return None
+
+    cfg = settings if settings is not None else get_settings()
+    base_url = (cfg.SUPABASE_URL or "").strip().rstrip("/")
+    service_key = (cfg.SUPABASE_SERVICE_ROLE_KEY or "").strip()
+    if not base_url or not service_key:
+        return None
+
+    endpoint = f"{base_url}/storage/v1/object/sign/{bucket}/{storage_path}"
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+    }
+
+    try:
+        if http_client is not None:
+            resp = await http_client.post(
+                endpoint,
+                headers=headers,
+                json={"expiresIn": expires_in_seconds},
+            )
+        else:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(
+                    endpoint,
+                    headers=headers,
+                    json={"expiresIn": expires_in_seconds},
+                )
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        logger.warning("Supabase Storage signed download URL request failed: %s", exc)
+        return None
+
+    if resp.status_code < 200 or resp.status_code >= 300:
+        logger.warning(
+            "Supabase Storage signed download URL returned HTTP %s",
+            resp.status_code,
+        )
+        return None
+
+    try:
+        payload = resp.json()
+    except ValueError:
+        return None
+
+    raw_url = payload.get("signedURL") or payload.get("url")
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        return None
+
+    return _resolve_signed_url(base_url, raw_url)

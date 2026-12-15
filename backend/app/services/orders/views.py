@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import assert_owner
 from app.core.errors import AppError
 from app.schemas.orders import (
+    CodDiscrepancySummary,
     CustomerOrderDetailResponse,
     CustomerOrderListResponse,
     CustomerOrderSummary,
@@ -344,6 +345,57 @@ async def _load_stock_movements(
     ]
 
 
+async def _load_cod_discrepancy(
+    session: AsyncSession,
+    order_id: uuid.UUID,
+) -> CodDiscrepancySummary | None:
+    row = (
+        await session.execute(
+            text(
+                """
+                SELECT id,
+                       order_id,
+                       reported_by,
+                       reported_by_role,
+                       expected_cash_pkr,
+                       claimed_cash_pkr,
+                       description,
+                       status,
+                       admin_adjusted_cash_pkr,
+                       admin_verdict_notes,
+                       resolved_by,
+                       resolved_at,
+                       created_at,
+                       updated_at
+                FROM public.cod_discrepancies
+                WHERE order_id = :order_id
+                """
+            ),
+            {"order_id": order_id},
+        )
+    ).mappings().first()
+
+    if row is None:
+        return None
+
+    return CodDiscrepancySummary(
+        id=row["id"],
+        order_id=row["order_id"],
+        reported_by=row["reported_by"],
+        reported_by_role=row["reported_by_role"],
+        expected_cash_pkr=_d2(row["expected_cash_pkr"]),
+        claimed_cash_pkr=_d2(row["claimed_cash_pkr"]),
+        description=row["description"],
+        status=row["status"],
+        admin_adjusted_cash_pkr=_d2_opt(row["admin_adjusted_cash_pkr"]),
+        admin_verdict_notes=row["admin_verdict_notes"],
+        resolved_by=row["resolved_by"],
+        resolved_at=row["resolved_at"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+    )
+
+
 async def list_customer_orders(
     session: AsyncSession,
     *,
@@ -505,6 +557,7 @@ async def get_customer_order_detail(
     items = await _load_order_items(session, order_id)
     status_history = await _load_status_history(session, order_id)
     active_proposals = await _load_active_proposals(session, order_id)
+    cod_discrepancy = await _load_cod_discrepancy(session, order_id)
 
     can_review = row["order_status"] == "COMPLETED" and not bool(row["complaint_open"])
 
@@ -545,6 +598,9 @@ async def get_customer_order_detail(
         stock_restored_at=row["stock_restored_at"],
         accepted_at=row["accepted_at"],
         preparing_started_at=row["preparing_started_at"],
+        prep_cancel_used=bool(row["prep_cancel_used"]),
+        prep_cancel_origin_state=row["prep_cancel_origin_state"],
+        prep_cancel_requested_at=row["prep_cancel_requested_at"],
         ready_for_pickup_at=row["ready_for_pickup_at"],
         dispatched_at=row["dispatched_at"],
         handed_over_at=row["handed_over_at"],
@@ -554,6 +610,13 @@ async def get_customer_order_detail(
         cancellation_actor=row["cancellation_actor"],
         cancellation_reason_code=row["cancellation_reason_code"],
         cancellation_note=row["cancellation_note"],
+        failed_handover_at=row["failed_handover_at"],
+        failed_handover_reason=row["failed_handover_reason"],
+        failed_handover_evidence_note=row["failed_handover_evidence_note"],
+        failed_handover_image_path=row["failed_handover_image_path"],
+        failed_handover_image_signed_url=None,
+        failed_handover_admin_status=row["failed_handover_admin_status"],
+        cod_discrepancy=cod_discrepancy,
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         items=items,
@@ -717,6 +780,7 @@ async def get_seller_order_detail(
     stock_movements = await _load_stock_movements(session, order_id)
     status_history = await _load_status_history(session, order_id)
     active_proposals = await _load_active_proposals(session, order_id)
+    cod_discrepancy = await _load_cod_discrepancy(session, order_id)
 
     return SellerOrderDetailResponse(
         id=row["id"],
@@ -752,6 +816,9 @@ async def get_seller_order_detail(
         stock_restored_at=row["stock_restored_at"],
         accepted_at=row["accepted_at"],
         preparing_started_at=row["preparing_started_at"],
+        prep_cancel_used=bool(row["prep_cancel_used"]),
+        prep_cancel_origin_state=row["prep_cancel_origin_state"],
+        prep_cancel_requested_at=row["prep_cancel_requested_at"],
         ready_for_pickup_at=row["ready_for_pickup_at"],
         dispatched_at=row["dispatched_at"],
         handed_over_at=row["handed_over_at"],
@@ -761,6 +828,13 @@ async def get_seller_order_detail(
         cancellation_actor=row["cancellation_actor"],
         cancellation_reason_code=row["cancellation_reason_code"],
         cancellation_note=row["cancellation_note"],
+        failed_handover_at=row["failed_handover_at"],
+        failed_handover_reason=row["failed_handover_reason"],
+        failed_handover_evidence_note=row["failed_handover_evidence_note"],
+        failed_handover_image_path=row["failed_handover_image_path"],
+        failed_handover_image_signed_url=None,
+        failed_handover_admin_status=row["failed_handover_admin_status"],
+        cod_discrepancy=cod_discrepancy,
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         items=items,

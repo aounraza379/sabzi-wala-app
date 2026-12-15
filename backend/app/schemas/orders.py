@@ -10,15 +10,71 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.services.storage import is_safe_storage_path
+
 FulfilmentType = Literal["DELIVERY", "PICKUP"]
 ScheduleType = Literal["IMMEDIATE", "SCHEDULED"]
 UnavailablePref = Literal["ASK_ME_FIRST", "REMOVE_AND_DELIVER_REST", "CANCEL_ENTIRE_ORDER"]
 CustomerStatusGroup = Literal["active", "history"]
 SellerOrderTab = Literal["new", "preparing", "dispatch_ready", "completed", "cancelled"]
 
+_TWO_DP = Decimal("0.01")
 _THREE_DP = Decimal("0.001")
 _PHONE_STRIP_RE = re.compile(r"[\s\-()]+")
 _PK_MOBILE_CANONICAL_RE = re.compile(r"^\+923[0-9]{9}$")
+
+FailedHandoverReason = Literal[
+    "CUS_UNREACHABLE",
+    "CUS_REFUSED_COD",
+    "CUS_PICKUP_NO_SHOW",
+    "SEL_FAILED",
+]
+PrepCancelDecision = Literal["ACCEPT", "REJECT"]
+EmergencyCancelReasonCode = Literal[
+    "SEL_OUT_OF_STOCK",
+    "SEL_SHOP_CLOSED_UNAVAILABLE",
+    "SEL_DELIVERY_UNABLE",
+    "SEL_EMERGENCY_CANCEL",
+]
+
+
+def reject_nul_bytes(value: str, field_name: str = "field") -> str:
+    """Reject ASCII NUL (`\\x00`) bytes in free-text fields."""
+    if "\x00" in value:
+        raise ValueError(f"{field_name} must not contain NUL bytes.")
+    return value
+
+
+def _clean_required_text(value: Any, field_name: str) -> Any:
+    if isinstance(value, str):
+        reject_nul_bytes(value, field_name)
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError(f"{field_name} must not be blank.")
+        return stripped
+    return value
+
+
+def _clean_optional_text(value: Any, field_name: str) -> Any:
+    if isinstance(value, str):
+        reject_nul_bytes(value, field_name)
+        stripped = value.strip()
+        return stripped if stripped else None
+    return value
+
+
+def _validate_evidence_image_path(value: Any) -> Any:
+    if isinstance(value, str):
+        reject_nul_bytes(value, "evidence_image_path")
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+            raise ValueError("evidence_image_path must not contain control characters.")
+        stripped = value.strip()
+        if not stripped:
+            return None
+        if not is_safe_storage_path(stripped):
+            raise ValueError("evidence_image_path contains disallowed path segments or characters.")
+        return stripped
+    return value
 
 
 def normalize_pk_phone(raw: str) -> str:
@@ -85,12 +141,7 @@ class OrderRejectRequest(BaseModel):
     @field_validator("reason", mode="before")
     @classmethod
     def _strip_non_blank_reason(cls, value: Any) -> Any:
-        if isinstance(value, str):
-            stripped = value.strip()
-            if not stripped:
-                raise ValueError("reason must not be blank.")
-            return stripped
-        return value
+        return _clean_required_text(value, "reason")
 
 
 class OrderDispatchRequest(BaseModel):
@@ -103,10 +154,85 @@ class OrderCancelRequest(BaseModel):
     @field_validator("note", mode="before")
     @classmethod
     def _strip_optional_note(cls, value: Any) -> Any:
-        if isinstance(value, str):
-            stripped = value.strip()
-            return stripped if stripped else None
-        return value
+        return _clean_optional_text(value, "note")
+
+
+class OrderHandoverRequest(BaseModel):
+    cash_received: bool
+    collected_cash_pkr: Decimal = Field(
+        ...,
+        ge=Decimal("0.00"),
+        le=Decimal("99999999.99"),
+        allow_inf_nan=False,
+    )
+    discrepancy_note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("collected_cash_pkr", mode="after")
+    @classmethod
+    def _validate_two_dp_cash(cls, value: Decimal) -> Decimal:
+        exp = value.as_tuple().exponent
+        if isinstance(exp, int) and exp < -2:
+            raise ValueError("collected_cash_pkr must have at most 2 decimal places.")
+        return value.quantize(_TWO_DP, rounding=ROUND_HALF_UP)
+
+    @field_validator("discrepancy_note", mode="before")
+    @classmethod
+    def _strip_optional_discrepancy_note(cls, value: Any) -> Any:
+        return _clean_optional_text(value, "discrepancy_note")
+
+
+class OrderFailedHandoverRequest(BaseModel):
+    reason: FailedHandoverReason
+    note: str = Field(..., min_length=1, max_length=500)
+    evidence_image_path: str | None = Field(default=None, max_length=512)
+    restore_stock: bool
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _strip_non_blank_note(cls, value: Any) -> Any:
+        return _clean_required_text(value, "note")
+
+    @field_validator("evidence_image_path", mode="before")
+    @classmethod
+    def _validate_path(cls, value: Any) -> Any:
+        return _validate_evidence_image_path(value)
+
+
+class OrderPrepCancelRespondRequest(BaseModel):
+    decision: PrepCancelDecision
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _strip_optional_note(cls, value: Any) -> Any:
+        return _clean_optional_text(value, "note")
+
+
+class OrderEmergencyCancelRequest(BaseModel):
+    reason_code: EmergencyCancelReasonCode
+    note: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _strip_non_blank_note(cls, value: Any) -> Any:
+        return _clean_required_text(value, "note")
+
+
+class CodDiscrepancySummary(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    reported_by: uuid.UUID
+    reported_by_role: str
+    expected_cash_pkr: Decimal
+    claimed_cash_pkr: Decimal
+    description: str
+    status: str
+    admin_adjusted_cash_pkr: Decimal | None = None
+    admin_verdict_notes: str | None = None
+    resolved_by: uuid.UUID | None = None
+    resolved_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
 
 
 class OrderItemSnapshotResponse(BaseModel):
@@ -247,6 +373,9 @@ class CustomerOrderDetailResponse(BaseModel):
     stock_restored_at: datetime | None = None
     accepted_at: datetime | None = None
     preparing_started_at: datetime | None = None
+    prep_cancel_used: bool = False
+    prep_cancel_origin_state: str | None = None
+    prep_cancel_requested_at: datetime | None = None
     ready_for_pickup_at: datetime | None = None
     dispatched_at: datetime | None = None
     handed_over_at: datetime | None = None
@@ -256,6 +385,13 @@ class CustomerOrderDetailResponse(BaseModel):
     cancellation_actor: str | None = None
     cancellation_reason_code: str | None = None
     cancellation_note: str | None = None
+    failed_handover_at: datetime | None = None
+    failed_handover_reason: str | None = None
+    failed_handover_evidence_note: str | None = None
+    failed_handover_image_path: str | None = None
+    failed_handover_image_signed_url: str | None = None
+    failed_handover_admin_status: str | None = None
+    cod_discrepancy: CodDiscrepancySummary | None = None
     created_at: datetime
     updated_at: datetime
     items: list[OrderItemSnapshotResponse] = Field(default_factory=list)
@@ -329,6 +465,9 @@ class SellerOrderDetailResponse(BaseModel):
     stock_restored_at: datetime | None = None
     accepted_at: datetime | None = None
     preparing_started_at: datetime | None = None
+    prep_cancel_used: bool = False
+    prep_cancel_origin_state: str | None = None
+    prep_cancel_requested_at: datetime | None = None
     ready_for_pickup_at: datetime | None = None
     dispatched_at: datetime | None = None
     handed_over_at: datetime | None = None
@@ -338,6 +477,13 @@ class SellerOrderDetailResponse(BaseModel):
     cancellation_actor: str | None = None
     cancellation_reason_code: str | None = None
     cancellation_note: str | None = None
+    failed_handover_at: datetime | None = None
+    failed_handover_reason: str | None = None
+    failed_handover_evidence_note: str | None = None
+    failed_handover_image_path: str | None = None
+    failed_handover_image_signed_url: str | None = None
+    failed_handover_admin_status: str | None = None
+    cod_discrepancy: CodDiscrepancySummary | None = None
     created_at: datetime
     updated_at: datetime
     items: list[OrderItemSnapshotResponse] = Field(default_factory=list)
