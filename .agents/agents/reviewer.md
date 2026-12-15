@@ -15,4 +15,4 @@ Check, in order:
 6. Look for security gaps: missing 403 tests, secrets in the diff or logs, trusting client-provided prices or roles.
 
 Output: PASS or REJECT, a table of criteria, and a numbered list of defects (severity + file + fix).
-For HIGH-risk milestones, always add: "This agent shares a model family with the builder; external review is still required before merging."
+For HIGH-risk milestones, note that the adversarial Auditor subagent must still run and return `APPROVED_TO_MERGE` before marking `READY TO MERGE`.
