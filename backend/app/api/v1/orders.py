@@ -18,7 +18,7 @@ from app.schemas.orders import (
     OrderCancelRequest,
     OrderCreateRequest,
 )
-from app.services.orders.lifecycle import cancel_order_customer
+from app.services.orders.lifecycle import cancel_order_customer, confirm_order_received
 from app.services.orders.placement import place_order
 from app.services.orders.views import get_customer_order_detail, list_customer_orders
 
@@ -108,11 +108,30 @@ async def post_customer_order_cancel(
     session: AsyncSession = Depends(get_db),
     now_utc: datetime = Depends(get_utc_now),
 ) -> CustomerOrderDetailResponse:
-    """Customer free cancellation (Branch A) with atomic 1-to-1 stock restoration (`06` §8.3)."""
+    """Customer cancellation (Branch A free cancel or Branch B prep-cancel request) (`06` §8.3)."""
     return await cancel_order_customer(
         session,
         order_id=order_id,
         customer_id=current_user.id,
         note=payload.note if payload is not None else None,
+        now_utc=now_utc,
+    )
+
+
+@router.post("/{order_id}/confirm-received", response_model=CustomerOrderDetailResponse)
+@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+async def post_customer_order_confirm_received(
+    request: Request,
+    response: Response,
+    order_id: uuid.UUID,
+    current_user: CurrentUser = Depends(require_roles("customer")),
+    session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
+) -> CustomerOrderDetailResponse:
+    """Customer confirms order receipt, preserving the 2-hour issue window (`06` §8.3)."""
+    return await confirm_order_received(
+        session,
+        order_id=order_id,
+        customer_id=current_user.id,
         now_utc=now_utc,
     )

@@ -8,14 +8,16 @@ from dataclasses import dataclass
 
 import httpx
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 
 logger = logging.getLogger("sabziwala.storage")
 
 VERIFICATION_DOCS_BUCKET = "verification-docs"
+DISPUTE_EVIDENCE_BUCKET = "dispute-evidence"
 MAX_VERIFICATION_DOC_BYTES = 2 * 1024 * 1024  # 2 MiB (2,097,152 bytes)
 SIGNED_UPLOAD_EXPIRES_SECONDS = 300
+SIGNED_DOWNLOAD_EXPIRES_SECONDS = 300
 ALLOWED_VERIFICATION_MIME_TYPES: dict[str, str] = {
     "image/jpeg": "jpg",
     "image/png": "png",
@@ -179,3 +181,66 @@ async def create_signed_verification_upload_url(
         token=token if isinstance(token, str) else None,
         expires_in_seconds=SIGNED_UPLOAD_EXPIRES_SECONDS,
     )
+
+
+async def create_signed_download_url(
+    *,
+    bucket: str,
+    storage_path: str,
+    settings: Settings | None = None,
+    expires_in_seconds: int = SIGNED_DOWNLOAD_EXPIRES_SECONDS,
+    http_client: httpx.AsyncClient | None = None,
+) -> str | None:
+    """Request a short-lived signed download URL from Supabase Storage.
+
+    Returns ``None`` when ``SUPABASE_SERVICE_ROLE_KEY`` / ``SUPABASE_URL`` is unset
+    or when signing fails, so order detail views degrade gracefully in local/test runs.
+    """
+    cfg = settings if settings is not None else get_settings()
+    base_url = (cfg.SUPABASE_URL or "").strip().rstrip("/")
+    service_key = (cfg.SUPABASE_SERVICE_ROLE_KEY or "").strip()
+    cleaned_path = storage_path.strip().lstrip("/")
+    if not base_url or not service_key or not cleaned_path:
+        return None
+
+    endpoint = f"{base_url}/storage/v1/object/sign/{bucket}/{cleaned_path}"
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+    }
+
+    try:
+        if http_client is not None:
+            resp = await http_client.post(
+                endpoint,
+                headers=headers,
+                json={"expiresIn": expires_in_seconds},
+            )
+        else:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(
+                    endpoint,
+                    headers=headers,
+                    json={"expiresIn": expires_in_seconds},
+                )
+    except httpx.HTTPError as exc:
+        logger.warning("Supabase Storage signed download URL request failed: %s", exc)
+        return None
+
+    if resp.status_code < 200 or resp.status_code >= 300:
+        logger.warning(
+            "Supabase Storage signed download URL returned HTTP %s",
+            resp.status_code,
+        )
+        return None
+
+    try:
+        payload = resp.json()
+    except ValueError:
+        return None
+
+    raw_url = payload.get("signedURL") or payload.get("url")
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        return None
+
+    return _resolve_signed_url(base_url, raw_url)

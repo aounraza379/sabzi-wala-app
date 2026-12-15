@@ -1400,14 +1400,22 @@ async def test_auth_ownership_404_and_state_matrix_guards(
         assert r_rfp_del.status_code == 409
         assert r_rfp_del.json()["error"]["code"] == "INVALID_STATE_TRANSITION"
 
-        # Customer cannot free-cancel PREPARING (normal delivery_status) -> 409 INVALID_STATE_TRANSITION
+        # Customer cannot cancel OUT_FOR_DELIVERY (normal DISPATCHED_BY_SELLER) -> 409 INVALID_STATE_TRANSITION
+        await db_rollback_session.execute(
+            text(
+                "UPDATE public.orders "
+                "SET order_status = 'OUT_FOR_DELIVERY', delivery_status = 'DISPATCHED_BY_SELLER' "
+                "WHERE id = :oid"
+            ),
+            {"oid": uuid.UUID(oid)},
+        )
         limiter.reset()
-        r_c_prep = await client.post(
+        r_c_disp = await client.post(
             f"/api/v1/orders/{oid}/cancel",
             headers={"Authorization": f"Bearer {cust_tok}"},
         )
-        assert r_c_prep.status_code == 409
-        assert r_c_prep.json()["error"]["code"] == "INVALID_STATE_TRANSITION"
+        assert r_c_disp.status_code == 409
+        assert r_c_disp.json()["error"]["code"] == "INVALID_STATE_TRANSITION"
 
         # PICKUP order cannot be dispatched -> 409 INVALID_STATE_TRANSITION
         o_pk = await _place_order_via_api(
