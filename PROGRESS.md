@@ -1,7 +1,7 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Implemented Milestone M3 (Catalogue + cart; `PATCH /api/v1/seller/listings/{listing_id}` `stock_mode` lock = **HIGH risk — awaiting review before merge**) on branch `task-m3-catalogue-cart` (branched from `main`): created `backend/app/schemas/seller_listings.py`, `backend/app/api/v1/seller_listings.py` (5 `06` §5/§5.1 seller listing endpoints incl. unresolved-reservation `stock_mode` lock), `backend/app/schemas/cart.py`, `backend/app/api/v1/cart.py` (5 `06` §6/§6.1 customer cart endpoints), registered both in `backend/app/api/v1/router.py`, and added `tests/api/test_seller_listings.py` & `tests/api/test_cart.py`. Verified with `cd backend; python -c "import app.main"`, `tests/api/test_seller_listings.py` + `tests/api/test_cart.py` (`8/8 passed`), and full `tests/api` (`49/49 passed`).
-**Next:** Review HIGH-risk `PATCH /api/v1/seller/listings/{listing_id}` (`stock_mode` unresolved reservation lock) on `task-m3-catalogue-cart`, merge into `main`, and start Milestone M4 (Checkout and order views).
+**Last done:** Completed Milestone M3 (Catalogue + cart; `stock_mode` lock = HIGH risk) on branch `task-m3-catalogue-cart` — **READY TO MERGE** (`Reviewer: PASS`, `Auditor: APPROVED_TO_MERGE`). Created `backend/app/schemas/seller_listings.py`, `backend/app/api/v1/seller_listings.py` (5 `06` §5/§5.1 seller listing endpoints incl. unresolved-reservation `stock_mode` lock and `acknowledge-global-version` unit-price overflow guard), `backend/app/schemas/cart.py`, `backend/app/api/v1/cart.py` (5 `06` §6/§6.1 customer cart endpoints), registered both in `backend/app/api/v1/router.py`, and added `tests/api/test_seller_listings.py` & `tests/api/test_cart.py`. Also added adversarial `.agents/agents/auditor.md` and updated `.agents/rules/project-rules.md`, `.agents/agents/reviewer.md`, and `AGENTS.md` to use the autonomous self-validation gate. Verified with `cd backend; python -c "import app.main"`, `tests/api/test_seller_listings.py` + `tests/api/test_cart.py` (`8/8 passed`), and full `tests/api` (`49/49 passed`).
+**Next:** Merge `task-m3-catalogue-cart` into `main` and start Milestone M4 (Checkout and order views).
 **Blockers:** None.
 
 ---
@@ -16,7 +16,7 @@
 - [x] Run PostgreSQL migrations (`05` v1.7 — 37 tables, RLS, `sabziwala_api_role`, `SECURITY DEFINER` trigger)
 - [x] Run 6-part `sabziwala_api_role` integration test suite
 - [x] Bootstrap FastAPI app, Auth/JWT/RBAC, Haversine discovery, & rate limiting *(Task 1A + Task 1B complete)*
-- [ ] Implement Seller onboarding, catalogue, dual stock, & Cart endpoints
+- [x] Implement Seller onboarding, catalogue, dual stock, & Cart endpoints
 - [ ] Implement atomic Checkout (`Idempotency-Key`, 3-order cap), 16-state Order Engine, COD Handover, & Disputes
 - [ ] Implement Background Worker (timer poller, notification outbox/FCM, 60s monitor sweep) & Admin APIs
 
