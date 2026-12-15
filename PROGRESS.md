@@ -1,7 +1,7 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Completed Milestone M2 (Seller setup, MEDIUM risk) on branch `task-m2-seller-setup` (branched from `main`): implemented `backend/app/services/storage.py` (5-min Supabase Storage signed upload URLs for private `verification-docs`, 2 MB & MIME validation), `backend/app/schemas/seller.py` (`Decimal` `ROUND_HALF_UP`, `model_fields_set` null clearing), `backend/app/api/v1/seller.py` (all 14 `06` §5 non-listing endpoints registered in `backend/app/api/v1/router.py`), and `tests/api/test_seller_setup.py`. Verified with `cd backend; python -c "import app.main"`, `tests/api/test_seller_setup.py` (`7/7 passed`), and full `tests/api` (`41/41 passed`).
-**Next:** Verify/review `task-m2-seller-setup`, merge into `main`, and start Milestone M3 (Catalogue + cart).
+**Last done:** Completed Milestone M3 (Catalogue + cart; `stock_mode` lock = HIGH risk) on branch `task-m3-catalogue-cart` — **READY TO MERGE** (`Reviewer: PASS`, `Auditor: APPROVED_TO_MERGE`). Created `backend/app/schemas/seller_listings.py`, `backend/app/api/v1/seller_listings.py` (5 `06` §5/§5.1 seller listing endpoints incl. unresolved-reservation `stock_mode` lock and `acknowledge-global-version` unit-price overflow guard), `backend/app/schemas/cart.py`, `backend/app/api/v1/cart.py` (5 `06` §6/§6.1 customer cart endpoints), registered both in `backend/app/api/v1/router.py`, and added `tests/api/test_seller_listings.py` & `tests/api/test_cart.py`. Also added adversarial `.agents/agents/auditor.md` and updated `.agents/rules/project-rules.md`, `.agents/agents/reviewer.md`, and `AGENTS.md` to use the autonomous self-validation gate. Verified with `cd backend; python -c "import app.main"`, `tests/api/test_seller_listings.py` + `tests/api/test_cart.py` (`8/8 passed`), and full `tests/api` (`49/49 passed`).
+**Next:** Merge `task-m3-catalogue-cart` into `main` and start Milestone M4 (Checkout and order views).
 **Blockers:** None.
 
 ---
@@ -16,7 +16,7 @@
 - [x] Run PostgreSQL migrations (`05` v1.7 — 37 tables, RLS, `sabziwala_api_role`, `SECURITY DEFINER` trigger)
 - [x] Run 6-part `sabziwala_api_role` integration test suite
 - [x] Bootstrap FastAPI app, Auth/JWT/RBAC, Haversine discovery, & rate limiting *(Task 1A + Task 1B complete)*
-- [ ] Implement Seller onboarding, catalogue, dual stock, & Cart endpoints
+- [x] Implement Seller onboarding, catalogue, dual stock, & Cart endpoints
 - [ ] Implement atomic Checkout (`Idempotency-Key`, 3-order cap), 16-state Order Engine, COD Handover, & Disputes
 - [ ] Implement Background Worker (timer poller, notification outbox/FCM, 60s monitor sweep) & Admin APIs
 
@@ -46,7 +46,7 @@
 | Test / Suite | Category | Status | Notes |
 |---|---|---|---|
 | `05` §4 #24 — 6-part `sabziwala_api_role` DB integration suite | DB / Security | **run - passed** | `tests/db/test_stock_trigger.py` — 6/6 passed (`40 passed` combined run in `249.47s`) on Supabase as `sabziwala_api_role` |
-| Backend API & concurrency tests (`tests/`) | Backend | **run - passed** | `tests/api/` — 41/41 passed (`test_jwt_verification.py`, `test_auth_and_rbac.py`, `test_errors_and_rate_limit.py`, `test_geography_and_discovery.py`, `test_account_and_deletion.py`, `test_persistence.py`, `test_seller_setup.py`) |
+| Backend API & concurrency tests (`tests/`) | Backend | **run - passed** | `tests/api/` — 49/49 passed (`test_jwt_verification.py`, `test_auth_and_rbac.py`, `test_errors_and_rate_limit.py`, `test_geography_and_discovery.py`, `test_account_and_deletion.py`, `test_persistence.py`, `test_seller_setup.py`, `test_seller_listings.py`, `test_cart.py`) |
 | Admin Web Dashboard tests (`admin/`) | Admin Web | **not run** | Not written yet |
 | Flutter Customer/Seller app tests (`mobile/`) | Mobile | **not run** | Not written yet |
 

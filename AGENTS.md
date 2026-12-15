@@ -10,9 +10,13 @@
 7. User is non-technical: explain in short plain-English bullets.
 8. End every task by: updating `PROGRESS.md`, running `git add` + `git commit`, and showing the exact `git push` command plus one command the user can run to verify.
 
-# Autonomy
-- Decide small things yourself (file names, library versions, test structure) and note them in PROGRESS.md.
-- Ask the user ONLY if: money, stock, or permission rules are unclear; a doc contradicts the DB; a migration or RLS change is needed; or something would delete data.
-- Work on a branch per task (task-<id>-<name>). Never commit to main. After the user's test run passes, the user merges.
-- Show real test output. Mark a test "passed" only if you ran it.
-- For HIGH-risk tasks (see list), finish with a section "Please have this reviewed" listing the files to send for review.
+## Speed & scope rules (added Dec 2026)
+9. Read `ROADMAP.md` and `TASK_TEMPLATE.md` at the start of every task. Follow the template structure.
+10. Batch low-risk work into one task (see ROADMAP.md). Do not split endpoints into tiny tasks.
+11. Skip every endpoint tagged `FYP Stretch` unless the user asks. The cut-line is `docs/03_PRD_AND_MVP.md` §7.2.
+12. Work on a branch per task (`task-<id>-<name>`). Never commit to main. Never use `git add -A`; add files by name. Never commit `.env` or any file containing keys.
+13. Self-validation gate (no external manual review):
+    - Normal milestones: Architect -> Builder -> Reviewer -> Full `pytest` pass -> Mark `READY TO MERGE`.
+    - HIGH-RISK areas (checkout/idempotency, stock reserve/restore, stock_mode lock, timers/worker, COD handover, disputes, account deletion, admin permission rules, any migration or RLS change): Architect -> Builder -> Reviewer -> Auditor -> Full `pytest` pass -> Only when BOTH Reviewer (`PASS`) and Auditor (`APPROVED_TO_MERGE`) succeed, mark `READY TO MERGE`. Do not merge to `main` yourself unless explicitly asked.
+14. Low-risk tasks: decide small things yourself and note them in PROGRESS.md. Ask the user only when money, stock, or permission rules are unclear, a doc contradicts the database, or data would be deleted.
+15. Tests: run the full suite for the area you touched and show real output. Never mark a test passed unless you ran it. Do not add tests that sleep for real time; mock the clock.

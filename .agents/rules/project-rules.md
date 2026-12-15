@@ -44,4 +44,6 @@ Workflow rules (branching, review gates, PROGRESS.md) are in `AGENTS.md` (rules 
 4. `git diff` shows no secrets, no unrelated files, no real-time sleeps in tests.
 5. `PROGRESS.md` updated (Last done / Next / Blockers / deviations).
 6. Commit on the task branch with files added by name; show the push command and one verify command.
-7. HIGH-risk work: do not mark complete; end with "Please have this reviewed" + file list.
+7. Self-validation gate (no external manual review):
+   - Normal milestones: Architect -> Builder -> Reviewer -> Full `pytest` pass -> Mark `READY TO MERGE`.
+   - HIGH-risk milestones: Architect -> Builder -> Reviewer -> Auditor -> Full `pytest` pass -> Only when BOTH Reviewer (`PASS`) and Auditor (`APPROVED_TO_MERGE`) succeed, mark `READY TO MERGE`.
