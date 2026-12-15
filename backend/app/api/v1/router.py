@@ -9,8 +9,10 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.cart import router as cart_router
 from app.api.v1.discovery import router as discovery_router
 from app.api.v1.geography import router as geography_router
+from app.api.v1.orders import router as orders_router
 from app.api.v1.seller import router as seller_router
 from app.api.v1.seller_listings import router as seller_listings_router
+from app.api.v1.seller_orders import router as seller_orders_router
 
 v1_router = APIRouter(prefix="/api/v1")
 v1_router.include_router(auth_router)
@@ -20,3 +22,5 @@ v1_router.include_router(discovery_router)
 v1_router.include_router(seller_router)
 v1_router.include_router(seller_listings_router)
 v1_router.include_router(cart_router)
+v1_router.include_router(orders_router)
+v1_router.include_router(seller_orders_router)
