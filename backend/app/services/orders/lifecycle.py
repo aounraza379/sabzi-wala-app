@@ -33,6 +33,7 @@ from app.services.order_events import (
 )
 from app.services.orders.stock import reserve_order_stock, restore_order_stock
 from app.services.orders.views import get_customer_order_detail, get_seller_order_detail
+from app.services.storage import is_safe_storage_path
 
 _TWO_DP = Decimal("0.01")
 _OP07_GRACE_MINUTES = 15
@@ -1316,6 +1317,21 @@ async def fail_handover_order(
             "CUS_PICKUP_NO_SHOW is only valid for PICKUP orders.",
             details={"reason": "PICKUP_NO_SHOW_ONLY_FOR_PICKUP"},
         )
+
+    if evidence_image_path is not None:
+        expected_prefix = f"orders/{order_id}/"
+        remainder = (
+            evidence_image_path[len(expected_prefix) :]
+            if evidence_image_path.startswith(expected_prefix)
+            else ""
+        )
+        if not remainder or not is_safe_storage_path(remainder):
+            raise AppError(
+                422,
+                "VALIDATION_ERROR",
+                "evidence_image_path must be scoped to orders/{order_id}/<filename>.",
+                details={"reason": "INVALID_EVIDENCE_IMAGE_PATH"},
+            )
 
     # Idempotent replay on exact match
     if order["order_status"] == "FAILED_HANDOVER":

@@ -9,11 +9,11 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, patch
 
 import httpx
 import psycopg
@@ -22,12 +22,18 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import DownloadUrlSigner, get_download_url_signer
 from app.api.v1.orders import get_utc_now as get_orders_utc_now
 from app.api.v1.seller_orders import get_utc_now as get_seller_orders_utc_now
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.db import create_db_engine, create_session_factory, get_db
 from app.core.rate_limit import limiter
 from app.main import create_app
+from app.services.storage import (
+    DISPUTE_EVIDENCE_BUCKET,
+    VERIFICATION_DOCS_BUCKET,
+    create_signed_download_url,
+)
 from tests.api.conftest import LocalES256Keys, make_mock_jwks_client
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -43,6 +49,7 @@ def _build_app(
     *,
     clock: dict[str, datetime] | None = None,
     fixed_now: datetime = FIXED_NOW,
+    download_url_signer: DownloadUrlSigner | None = None,
 ) -> FastAPI:
     app = create_app()
     app.state.jwks_client = make_mock_jwks_client(keys.jwks_payload)
@@ -54,9 +61,14 @@ def _build_app(
     def _now() -> datetime:
         return clock["now"] if clock is not None else fixed_now
 
+    async def _noop_signer(bucket: str, storage_path: str) -> str | None:
+        return None
+
+    active_signer = download_url_signer or _noop_signer
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_orders_utc_now] = _now
     app.dependency_overrides[get_seller_orders_utc_now] = _now
+    app.dependency_overrides[get_download_url_signer] = lambda: active_signer
     return app
 
 
@@ -627,7 +639,17 @@ async def test_failed_handover_restore_stock_true_vs_false_and_evidence_path(
     seller_uid, seller_id, cat_id = await _seed_seller(db_rollback_session, city_id=city_id, area_id=area_id)
     listing_id = await _seed_listing(db_rollback_session, seller_id=seller_id, cat_id=cat_id, stock_qty=Decimal("10.000"))
 
-    app = _build_app(db_rollback_session, local_es256_keys)
+    signer_calls: list[tuple[str, str]] = []
+
+    async def _mock_signer(bucket: str, storage_path: str) -> str | None:
+        signer_calls.append((bucket, storage_path))
+        return f"https://signed.example/{bucket}/{storage_path}"
+
+    app = _build_app(
+        db_rollback_session,
+        local_es256_keys,
+        download_url_signer=_mock_signer,
+    )
     cust_tok = local_es256_keys.mint_token(sub=str(customer_id))
     seller_tok = local_es256_keys.mint_token(sub=str(seller_uid))
 
@@ -662,8 +684,18 @@ async def test_failed_handover_restore_stock_true_vs_false_and_evidence_path(
         assert r_bad_reason.status_code == 422
         assert r_bad_reason.json()["error"]["code"] == "VALIDATION_ERROR"
 
-        # Disallowed evidence_image_path values -> 422
-        for bad_path in ("../etc/passwd", "a\\b.jpg", "/leading/slash.jpg", "https://evil.com/a.jpg"):
+        # Disallowed evidence_image_path values (schema segment validation + cross-order IDOR) -> 422
+        for bad_path in (
+            "../etc/passwd",
+            "a\\b.jpg",
+            "/leading/slash.jpg",
+            "https://evil.com/a.jpg",
+            f"orders/{o1['id']}/%2e%2e/secret.jpg",
+            f"orders/{o1['id']}/a.jpg?x=1",
+            f"orders/{o1['id']}/a.jpg#frag",
+            f"orders/{o1['id']}/a\nb.jpg",
+            f"orders/{o1['id']}/",
+        ):
             limiter.reset()
             r_bp = await client.post(
                 f"/api/v1/seller/orders/{o1['id']}/failed-handover",
@@ -675,24 +707,38 @@ async def test_failed_handover_restore_stock_true_vs_false_and_evidence_path(
                 },
                 headers={"Authorization": f"Bearer {seller_tok}"},
             )
-            assert r_bp.status_code == 422, f"Expected 422 for {bad_path}: {r_bp.text}"
+            assert r_bp.status_code == 422, f"Expected 422 for {bad_path!r}: {r_bp.text}"
 
-        # o1 with restore_stock=True + valid evidence_image_path (mocked signed URL)
-        with patch(
-            "app.services.orders.views.create_signed_download_url",
-            new=AsyncMock(return_value="https://signed.example/dispute-evidence/img.jpg"),
-        ):
-            limiter.reset()
-            r1 = await client.post(
-                f"/api/v1/seller/orders/{o1['id']}/failed-handover",
-                json={
-                    "reason": "CUS_UNREACHABLE",
-                    "note": "Phone switched off",
-                    "evidence_image_path": f"orders/{o1['id']}/gate.jpg",
-                    "restore_stock": True,
-                },
-                headers={"Authorization": f"Bearer {seller_tok}"},
-            )
+        # Cross-order evidence_image_path IDOR -> 422 VALIDATION_ERROR (INVALID_EVIDENCE_IMAGE_PATH)
+        limiter.reset()
+        r_idor = await client.post(
+            f"/api/v1/seller/orders/{o1['id']}/failed-handover",
+            json={
+                "reason": "CUS_UNREACHABLE",
+                "note": "No answer",
+                "evidence_image_path": f"orders/{o2['id']}/photo.jpg",
+                "restore_stock": True,
+            },
+            headers={"Authorization": f"Bearer {seller_tok}"},
+        )
+        assert r_idor.status_code == 422, r_idor.text
+        assert r_idor.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert r_idor.json()["error"]["details"]["reason"] == "INVALID_EVIDENCE_IMAGE_PATH"
+
+        # o1 with restore_stock=True + valid evidence_image_path (injected signer, zero live HTTP)
+        valid_path = f"orders/{o1['id']}/gate.jpg"
+        expected_signed = f"https://signed.example/{DISPUTE_EVIDENCE_BUCKET}/{valid_path}"
+        limiter.reset()
+        r1 = await client.post(
+            f"/api/v1/seller/orders/{o1['id']}/failed-handover",
+            json={
+                "reason": "CUS_UNREACHABLE",
+                "note": "Phone switched off",
+                "evidence_image_path": valid_path,
+                "restore_stock": True,
+            },
+            headers={"Authorization": f"Bearer {seller_tok}"},
+        )
         assert r1.status_code == 200, r1.text
         d1 = r1.json()
         assert d1["order_status"] == "FAILED_HANDOVER"
@@ -700,9 +746,26 @@ async def test_failed_handover_restore_stock_true_vs_false_and_evidence_path(
         assert d1["delivery_status"] == "FAILED_ATTEMPT"
         assert d1["failed_handover_reason"] == "CUS_UNREACHABLE"
         assert d1["failed_handover_admin_status"] == "PENDING_REVIEW"
-        assert d1["failed_handover_image_path"] == f"orders/{o1['id']}/gate.jpg"
-        assert d1["failed_handover_image_signed_url"] == "https://signed.example/dispute-evidence/img.jpg"
+        assert d1["failed_handover_image_path"] == valid_path
+        assert d1["failed_handover_image_signed_url"] == expected_signed
         assert d1["stock_restored_at"] is not None
+
+        # Detail views (seller & customer) also populate signed URL via injected post-commit signer
+        limiter.reset()
+        r_get_s = await client.get(
+            f"/api/v1/seller/orders/{o1['id']}",
+            headers={"Authorization": f"Bearer {seller_tok}"},
+        )
+        assert r_get_s.status_code == 200, r_get_s.text
+        assert r_get_s.json()["failed_handover_image_signed_url"] == expected_signed
+
+        limiter.reset()
+        r_get_c = await client.get(
+            f"/api/v1/orders/{o1['id']}",
+            headers={"Authorization": f"Bearer {cust_tok}"},
+        )
+        assert r_get_c.status_code == 200, r_get_c.text
+        assert r_get_c.json()["failed_handover_image_signed_url"] == expected_signed
 
         # Stock restored by +3 -> 8.000
         qty1 = (
@@ -713,19 +776,21 @@ async def test_failed_handover_restore_stock_true_vs_false_and_evidence_path(
         ).scalar_one()
         assert Decimal(qty1) == Decimal("8.000")
 
-        # Idempotent replay on o1 (exact match) -> 200; mismatched restore_stock -> 409
+        # Idempotent replay on o1 (exact match) -> 200 (still uses injected signer, zero live HTTP)
         limiter.reset()
         r1_dup = await client.post(
             f"/api/v1/seller/orders/{o1['id']}/failed-handover",
             json={
                 "reason": "CUS_UNREACHABLE",
                 "note": "Phone switched off",
-                "evidence_image_path": f"orders/{o1['id']}/gate.jpg",
+                "evidence_image_path": valid_path,
                 "restore_stock": True,
             },
             headers={"Authorization": f"Bearer {seller_tok}"},
         )
         assert r1_dup.status_code == 200, r1_dup.text
+        assert r1_dup.json()["failed_handover_image_signed_url"] == expected_signed
+        assert len(signer_calls) == 4
 
         limiter.reset()
         r1_mismatch = await client.post(
@@ -1293,6 +1358,40 @@ async def test_emergency_cancel_from_accepted_and_preparing_and_guards(
             )
         ).status_code == 409
 
+        # Also verify ACCEPTED -> emergency-cancel (SEL_DELIVERY_UNABLE) restores stock 1-to-1
+        o_acc = await _place_order_via_api(
+            client,
+            cust_tok=cust_tok,
+            seller_id=seller_id,
+            fulfilment_type="PICKUP",
+            items=[{"listing_id": str(listing_id), "quantity": "2.000"}],
+        )
+        limiter.reset()
+        assert (
+            await client.post(
+                f"/api/v1/seller/orders/{o_acc['id']}/accept",
+                headers={"Authorization": f"Bearer {seller_tok}"},
+            )
+        ).status_code == 200
+        limiter.reset()
+        r_ec_acc = await client.post(
+            f"/api/v1/seller/orders/{o_acc['id']}/emergency-cancel",
+            json={"reason_code": "SEL_DELIVERY_UNABLE", "note": "Rider unavailable"},
+            headers={"Authorization": f"Bearer {seller_tok}"},
+        )
+        assert r_ec_acc.status_code == 200, r_ec_acc.text
+        assert r_ec_acc.json()["order_status"] == "CANCELLED"
+        assert r_ec_acc.json()["cancellation_reason_code"] == "SEL_DELIVERY_UNABLE"
+        assert r_ec_acc.json()["stock_restored_at"] is not None
+
+        qty_acc = (
+            await db_rollback_session.execute(
+                text("SELECT stock_qty FROM public.seller_listings WHERE id = :lid"),
+                {"lid": listing_id},
+            )
+        ).scalar_one()
+        assert Decimal(qty_acc) == Decimal("10.000")
+
         # Blocked in PREP_CANCEL_REQUESTED
         o2 = await _place_order_via_api(
             client,
@@ -1483,6 +1582,7 @@ async def test_m5b_ownership_role_verification_and_404_guards(
     unverified_seller_uid, _, _ = await _seed_seller(
         db_rollback_session, city_id=city_id, area_id=area_id, verification_status="PENDING_VERIFICATION"
     )
+    admin_only_uid = await _seed_user(db_rollback_session, roles=("operational_admin",), full_name="Admin Only")
     listing_id = await _seed_listing(db_rollback_session, seller_id=seller_id, cat_id=cat_id)
 
     app = _build_app(db_rollback_session, local_es256_keys)
@@ -1490,6 +1590,7 @@ async def test_m5b_ownership_role_verification_and_404_guards(
     other_cust_tok = local_es256_keys.mint_token(sub=str(other_customer_id))
     other_seller_tok = local_es256_keys.mint_token(sub=str(other_seller_uid))
     unverified_tok = local_es256_keys.mint_token(sub=str(unverified_seller_uid))
+    admin_only_tok = local_es256_keys.mint_token(sub=str(admin_only_uid))
     seller_tok = local_es256_keys.mint_token(sub=str(seller_uid))
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
@@ -1528,7 +1629,7 @@ async def test_m5b_ownership_role_verification_and_404_guards(
             assert r_unv.status_code == 403
             assert r_unv.json()["error"]["code"] == "SELLER_NOT_VERIFIED_ACTIVE"
 
-        # Other customer -> 403 FORBIDDEN_OWNERSHIP on confirm-received
+        # Other customer -> 403 RESOURCE_OWNERSHIP_DENIED on confirm-received
         limiter.reset()
         r_oc = await client.post(
             f"/api/v1/orders/{oid}/confirm-received",
@@ -1536,6 +1637,15 @@ async def test_m5b_ownership_role_verification_and_404_guards(
         )
         assert r_oc.status_code == 403
         assert r_oc.json()["error"]["code"] == "RESOURCE_OWNERSHIP_DENIED"
+
+        # Non-customer role -> 403 FORBIDDEN_ROLE on confirm-received
+        limiter.reset()
+        r_role_cf = await client.post(
+            f"/api/v1/orders/{oid}/confirm-received",
+            headers={"Authorization": f"Bearer {admin_only_tok}"},
+        )
+        assert r_role_cf.status_code == 403
+        assert r_role_cf.json()["error"]["code"] == "FORBIDDEN_ROLE"
 
         # 404 RESOURCE_NOT_FOUND
         limiter.reset()
@@ -1714,13 +1824,21 @@ def _purge_real_db_m5b_fixture(ids: dict[str, uuid.UUID]) -> None:
         conn.execute("DELETE FROM public.user_profiles WHERE id IN (%s, %s)", (cid, suid))
 
 
-def _make_real_db_app(engine, keys: LocalES256Keys) -> FastAPI:
+def _make_real_db_app(
+    engine,
+    keys: LocalES256Keys,
+    *,
+    download_url_signer: DownloadUrlSigner | None = None,
+) -> FastAPI:
     app = create_app()
-    app.state.db_engine = engine
+    app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
     app.state.jwks_client = make_mock_jwks_client(keys.jwks_payload)
     app.dependency_overrides[get_orders_utc_now] = lambda: FIXED_NOW
     app.dependency_overrides[get_seller_orders_utc_now] = lambda: FIXED_NOW
+    if download_url_signer is not None:
+        app.dependency_overrides[get_download_url_signer] = lambda: download_url_signer
+    assert get_db not in app.dependency_overrides
     return app
 
 
@@ -2013,6 +2131,205 @@ async def test_real_db_concurrent_prep_cancel_respond_accept_vs_reject(
                 assert final_ord["stock_restored_at"] is None
                 assert Decimal(final_qty) == Decimal("7.000")
                 assert admin_jobs == 1
+    finally:
+        await app_engine.dispose()
+        await verify_engine.dispose()
+        _purge_real_db_m5b_fixture(ids)
+
+
+# ---------------------------------------------------------------------------
+# 7. Storage Signed Download URL Hardening & Post-Commit Signing Spy Test
+# ---------------------------------------------------------------------------
+
+
+async def test_create_signed_download_url_mock_transport_and_hardening() -> None:
+    """Unit tests for create_signed_download_url via httpx.MockTransport:
+    valid signing, missing service key, bucket allow-list, unsafe paths, InvalidURL, and HTTP errors.
+    """
+    base_settings = get_settings()
+    settings_with_key = base_settings.model_copy(
+        update={
+            "SUPABASE_URL": "https://project.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": "test-service-role-key",
+        }
+    )
+    settings_no_key = base_settings.model_copy(
+        update={
+            "SUPABASE_URL": "https://project.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": None,
+        }
+    )
+
+    # 1) Valid signing with relative signedURL resolution
+    seen_requests: list[httpx.Request] = []
+
+    def _ok_handler(req: httpx.Request) -> httpx.Response:
+        seen_requests.append(req)
+        return httpx.Response(
+            200,
+            json={"signedURL": "/object/sign/dispute-evidence/orders/123/pic.jpg?token=abc"},
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_ok_handler)) as mock_client:
+        url = await create_signed_download_url(
+            bucket=DISPUTE_EVIDENCE_BUCKET,
+            storage_path="orders/123/pic.jpg",
+            settings=settings_with_key,
+            http_client=mock_client,
+        )
+        assert url == "https://project.supabase.co/storage/v1/object/sign/dispute-evidence/orders/123/pic.jpg?token=abc"
+        assert len(seen_requests) == 1
+        assert seen_requests[0].headers["apikey"] == "test-service-role-key"
+
+        # 2) Missing service key -> None (no HTTP call)
+        assert (
+            await create_signed_download_url(
+                bucket=VERIFICATION_DOCS_BUCKET,
+                storage_path="sellers/u1/cnic.jpg",
+                settings=settings_no_key,
+                http_client=mock_client,
+            )
+            is None
+        )
+        assert len(seen_requests) == 1
+
+        # 3) Disallowed bucket -> None (no HTTP call)
+        assert (
+            await create_signed_download_url(
+                bucket="arbitrary-bucket",
+                storage_path="orders/123/pic.jpg",
+                settings=settings_with_key,
+                http_client=mock_client,
+            )
+            is None
+        )
+        assert len(seen_requests) == 1
+
+        # 4) Unsafe storage paths -> None (no HTTP call)
+        for bad_path in (
+            "",
+            "/leading.jpg",
+            "trailing/",
+            "orders/../secret.jpg",
+            "orders/./pic.jpg",
+            "orders//pic.jpg",
+            "orders/%2e%2e/secret.jpg",
+            "orders/pic.jpg?x=1",
+            "orders/pic.jpg#frag",
+            "orders/a\\b.jpg",
+            "orders/a\nb.jpg",
+        ):
+            assert (
+                await create_signed_download_url(
+                    bucket=DISPUTE_EVIDENCE_BUCKET,
+                    storage_path=bad_path,
+                    settings=settings_with_key,
+                    http_client=mock_client,
+                )
+                is None
+            ), f"Expected None for {bad_path!r}"
+        assert len(seen_requests) == 1
+
+    # 5) httpx.InvalidURL (e.g. malformed SUPABASE_URL port) -> returns None without crashing
+    bad_url_settings = settings_with_key.model_copy(update={"SUPABASE_URL": "http://example.com:notaport"})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_ok_handler)) as mock_client:
+        assert (
+            await create_signed_download_url(
+                bucket=DISPUTE_EVIDENCE_BUCKET,
+                storage_path="orders/123/pic.jpg",
+                settings=bad_url_settings,
+                http_client=mock_client,
+            )
+            is None
+        )
+
+    # 6) HTTP 500 & httpx.ConnectError -> returns None gracefully
+    def _500_handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "storage down"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_500_handler)) as client_500:
+        assert (
+            await create_signed_download_url(
+                bucket=DISPUTE_EVIDENCE_BUCKET,
+                storage_path="orders/123/pic.jpg",
+                settings=settings_with_key,
+                http_client=client_500,
+            )
+            is None
+        )
+
+    def _err_handler(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("network down", request=req)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_err_handler)) as client_err:
+        assert (
+            await create_signed_download_url(
+                bucket=DISPUTE_EVIDENCE_BUCKET,
+                storage_path="orders/123/pic.jpg",
+                settings=settings_with_key,
+                http_client=client_err,
+            )
+            is None
+        )
+
+
+async def test_real_db_failed_handover_commits_before_storage_signing(
+    local_es256_keys: LocalES256Keys,
+) -> None:
+    """Real-DB spy test proving DB commit completes BEFORE external Storage signing runs on POST /failed-handover."""
+    settings = get_settings()
+    ids = _seed_real_db_m5b_fixture(stock_a=Decimal("10.000"))
+    app_engine = create_db_engine(settings)
+    verify_engine = create_db_engine(settings)
+    observed_status_during_sign: list[str] = []
+    target_order_id: dict[str, uuid.UUID] = {}
+
+    async def _spy_signer(bucket: str, storage_path: str) -> str | None:
+        # Independent DB connection MUST already see FAILED_HANDOVER committed
+        async with verify_engine.connect() as conn:
+            status = (
+                await conn.execute(
+                    text("SELECT order_status FROM public.orders WHERE id = :oid"),
+                    {"oid": target_order_id["oid"]},
+                )
+            ).scalar_one()
+        observed_status_during_sign.append(status)
+        return f"https://signed.example/{bucket}/{storage_path}"
+
+    app = _make_real_db_app(app_engine, local_es256_keys, download_url_signer=_spy_signer)
+    cust_tok = local_es256_keys.mint_token(sub=str(ids["customer_id"]))
+    seller_tok = local_es256_keys.mint_token(sub=str(ids["seller_uid"]))
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            o = await _place_order_via_api(
+                client,
+                cust_tok=cust_tok,
+                seller_id=ids["seller_id"],
+                fulfilment_type="DELIVERY",
+                address_id=ids["address_id"],
+                items=[{"listing_id": str(ids["listing_a"]), "quantity": "2.000"}],
+            )
+            oid = o["id"]
+            target_order_id["oid"] = uuid.UUID(oid)
+            await _advance_to_out_for_delivery(client, seller_tok=seller_tok, oid=oid)
+
+            valid_path = f"orders/{oid}/door.jpg"
+            limiter.reset()
+            r = await client.post(
+                f"/api/v1/seller/orders/{oid}/failed-handover",
+                json={
+                    "reason": "CUS_UNREACHABLE",
+                    "note": "No response at gate",
+                    "evidence_image_path": valid_path,
+                    "restore_stock": True,
+                },
+                headers={"Authorization": f"Bearer {seller_tok}"},
+            )
+
+        assert r.status_code == 200, r.text
+        assert observed_status_during_sign == ["FAILED_HANDOVER"]
+        assert r.json()["failed_handover_image_signed_url"] == f"https://signed.example/{DISPUTE_EVIDENCE_BUCKET}/{valid_path}"
     finally:
         await app_engine.dispose()
         await verify_engine.dispose()

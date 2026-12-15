@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -15,6 +15,9 @@ from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.security import JWKSClient, VerifiedJWT, verify_supabase_jwt
+from app.services.storage import create_signed_download_url
+
+DownloadUrlSigner = Callable[[str, str], Awaitable[str | None]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,3 +207,12 @@ def assert_owner(owner_id: uuid.UUID, caller_id: uuid.UUID, message: str = "Reso
     """Raise 403 RESOURCE_OWNERSHIP_DENIED if caller does not own the target resource."""
     if owner_id != caller_id:
         raise AppError(403, "RESOURCE_OWNERSHIP_DENIED", message)
+
+
+def get_download_url_signer() -> DownloadUrlSigner:
+    """Injectable signed download URL generator (override in tests to avoid live Storage calls)."""
+
+    async def _signer(bucket: str, storage_path: str) -> str | None:
+        return await create_signed_download_url(bucket=bucket, storage_path=storage_path)
+
+    return _signer

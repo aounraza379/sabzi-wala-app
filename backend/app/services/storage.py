@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass
 
@@ -15,6 +16,10 @@ logger = logging.getLogger("sabziwala.storage")
 
 VERIFICATION_DOCS_BUCKET = "verification-docs"
 DISPUTE_EVIDENCE_BUCKET = "dispute-evidence"
+ALLOWED_DOWNLOAD_BUCKETS: frozenset[str] = frozenset(
+    {VERIFICATION_DOCS_BUCKET, DISPUTE_EVIDENCE_BUCKET}
+)
+_SAFE_STORAGE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 MAX_VERIFICATION_DOC_BYTES = 2 * 1024 * 1024  # 2 MiB (2,097,152 bytes)
 SIGNED_UPLOAD_EXPIRES_SECONDS = 300
 SIGNED_DOWNLOAD_EXPIRES_SECONDS = 300
@@ -183,6 +188,21 @@ async def create_signed_verification_upload_url(
     )
 
 
+def is_safe_storage_path(storage_path: str) -> bool:
+    """Return True iff every `/`-separated path segment is strictly safe (`^[A-Za-z0-9._-]+$`, no `.` or `..`)."""
+    if not storage_path or storage_path.startswith("/") or storage_path.endswith("/"):
+        return False
+    if "\\" in storage_path:
+        return False
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in storage_path):
+        return False
+    segments = storage_path.split("/")
+    for seg in segments:
+        if not seg or seg in (".", "..") or not _SAFE_STORAGE_SEGMENT_RE.fullmatch(seg):
+            return False
+    return True
+
+
 async def create_signed_download_url(
     *,
     bucket: str,
@@ -193,17 +213,24 @@ async def create_signed_download_url(
 ) -> str | None:
     """Request a short-lived signed download URL from Supabase Storage.
 
-    Returns ``None`` when ``SUPABASE_SERVICE_ROLE_KEY`` / ``SUPABASE_URL`` is unset
-    or when signing fails, so order detail views degrade gracefully in local/test runs.
+    Returns ``None`` when ``SUPABASE_SERVICE_ROLE_KEY`` / ``SUPABASE_URL`` is unset,
+    when the bucket or storage_path fails strict allow-list/segment validation,
+    or when signing fails, so order detail views degrade gracefully.
     """
+    if bucket not in ALLOWED_DOWNLOAD_BUCKETS:
+        logger.warning("Rejected signed download URL request for disallowed bucket: %r", bucket)
+        return None
+    if not is_safe_storage_path(storage_path):
+        logger.warning("Rejected signed download URL request for unsafe storage_path.")
+        return None
+
     cfg = settings if settings is not None else get_settings()
     base_url = (cfg.SUPABASE_URL or "").strip().rstrip("/")
     service_key = (cfg.SUPABASE_SERVICE_ROLE_KEY or "").strip()
-    cleaned_path = storage_path.strip().lstrip("/")
-    if not base_url or not service_key or not cleaned_path:
+    if not base_url or not service_key:
         return None
 
-    endpoint = f"{base_url}/storage/v1/object/sign/{bucket}/{cleaned_path}"
+    endpoint = f"{base_url}/storage/v1/object/sign/{bucket}/{storage_path}"
     headers = {
         "apikey": service_key,
         "Authorization": f"Bearer {service_key}",
@@ -223,7 +250,7 @@ async def create_signed_download_url(
                     headers=headers,
                     json={"expiresIn": expires_in_seconds},
                 )
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
         logger.warning("Supabase Storage signed download URL request failed: %s", exc)
         return None
 

@@ -10,6 +10,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.services.storage import is_safe_storage_path
+
 FulfilmentType = Literal["DELIVERY", "PICKUP"]
 ScheduleType = Literal["IMMEDIATE", "SCHEDULED"]
 UnavailablePref = Literal["ASK_ME_FIRST", "REMOVE_AND_DELIVER_REST", "CANCEL_ENTIRE_ORDER"]
@@ -64,16 +66,13 @@ def _clean_optional_text(value: Any, field_name: str) -> Any:
 def _validate_evidence_image_path(value: Any) -> Any:
     if isinstance(value, str):
         reject_nul_bytes(value, "evidence_image_path")
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+            raise ValueError("evidence_image_path must not contain control characters.")
         stripped = value.strip()
         if not stripped:
             return None
-        if (
-            ".." in stripped
-            or "\\" in stripped
-            or stripped.startswith("/")
-            or "://" in stripped
-        ):
-            raise ValueError("evidence_image_path contains disallowed path characters.")
+        if not is_safe_storage_path(stripped):
+            raise ValueError("evidence_image_path contains disallowed path segments or characters.")
         return stripped
     return value
 

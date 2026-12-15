@@ -8,7 +8,12 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, require_seller
+from app.api.deps import (
+    CurrentUser,
+    DownloadUrlSigner,
+    get_download_url_signer,
+    require_seller,
+)
 from app.core.db import get_db
 from app.core.rate_limit import RATE_LIMIT_AUTH_ACCOUNT, limiter
 from app.schemas.orders import (
@@ -35,6 +40,7 @@ from app.services.orders.lifecycle import (
     start_preparing_order,
 )
 from app.services.orders.views import get_seller_order_detail, list_seller_orders
+from app.services.storage import DISPUTE_EVIDENCE_BUCKET
 
 router = APIRouter(prefix="/seller/orders", tags=["seller-orders"])
 
@@ -77,15 +83,26 @@ async def get_seller_order(
     current_user: CurrentUser = Depends(require_seller),
     session: AsyncSession = Depends(get_db),
     now_utc: datetime = Depends(get_utc_now),
+    download_url_signer: DownloadUrlSigner = Depends(get_download_url_signer),
 ) -> SellerOrderDetailResponse:
     """Return seller order detail with snapshots, stock movements, history, and phone masking (`06` §7)."""
     assert current_user.seller_id is not None
-    return await get_seller_order_detail(
+    detail = await get_seller_order_detail(
         session,
         order_id=order_id,
         seller_id=current_user.seller_id,
         now_utc=now_utc,
     )
+    if detail.failed_handover_image_path is not None:
+        await session.commit()
+        signed_url = await download_url_signer(
+            DISPUTE_EVIDENCE_BUCKET,
+            detail.failed_handover_image_path,
+        )
+        detail = detail.model_copy(
+            update={"failed_handover_image_signed_url": signed_url}
+        )
+    return detail
 
 
 @router.post("/{order_id}/accept", response_model=SellerOrderDetailResponse)
@@ -222,9 +239,10 @@ async def post_seller_order_failed_handover(
     current_user: CurrentUser = Depends(require_seller),
     session: AsyncSession = Depends(get_db),
     now_utc: datetime = Depends(get_utc_now),
+    download_url_signer: DownloadUrlSigner = Depends(get_download_url_signer),
 ) -> SellerOrderDetailResponse:
     """Log a failed handover attempt with optional 1-to-1 stock restoration (`06` §8.1)."""
-    return await fail_handover_order(
+    detail = await fail_handover_order(
         session,
         order_id=order_id,
         current_user=current_user,
@@ -234,6 +252,17 @@ async def post_seller_order_failed_handover(
         restore_stock=payload.restore_stock,
         now_utc=now_utc,
     )
+    if detail.failed_handover_image_path is not None:
+        # Commit BEFORE external Storage signing so zero DB locks/transactions are held during HTTP I/O
+        await session.commit()
+        signed_url = await download_url_signer(
+            DISPUTE_EVIDENCE_BUCKET,
+            detail.failed_handover_image_path,
+        )
+        detail = detail.model_copy(
+            update={"failed_handover_image_signed_url": signed_url}
+        )
+    return detail
 
 
 @router.post("/{order_id}/prep-cancel/respond", response_model=SellerOrderDetailResponse)

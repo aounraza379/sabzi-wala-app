@@ -28,7 +28,6 @@ from app.schemas.orders import (
     SellerOrderTab,
     StockMovementSummaryEntry,
 )
-from app.services.storage import DISPUTE_EVIDENCE_BUCKET, create_signed_download_url
 
 _TWO_DP = Decimal("0.01")
 _THREE_DP = Decimal("0.001")
@@ -397,15 +396,6 @@ async def _load_cod_discrepancy(
     )
 
 
-async def _sign_failed_handover_image(image_path: str | None) -> str | None:
-    if not image_path:
-        return None
-    return await create_signed_download_url(
-        bucket=DISPUTE_EVIDENCE_BUCKET,
-        storage_path=image_path,
-    )
-
-
 async def list_customer_orders(
     session: AsyncSession,
     *,
@@ -568,9 +558,6 @@ async def get_customer_order_detail(
     status_history = await _load_status_history(session, order_id)
     active_proposals = await _load_active_proposals(session, order_id)
     cod_discrepancy = await _load_cod_discrepancy(session, order_id)
-    failed_handover_signed_url = await _sign_failed_handover_image(
-        row["failed_handover_image_path"]
-    )
 
     can_review = row["order_status"] == "COMPLETED" and not bool(row["complaint_open"])
 
@@ -627,7 +614,7 @@ async def get_customer_order_detail(
         failed_handover_reason=row["failed_handover_reason"],
         failed_handover_evidence_note=row["failed_handover_evidence_note"],
         failed_handover_image_path=row["failed_handover_image_path"],
-        failed_handover_image_signed_url=failed_handover_signed_url,
+        failed_handover_image_signed_url=None,
         failed_handover_admin_status=row["failed_handover_admin_status"],
         cod_discrepancy=cod_discrepancy,
         created_at=row["created_at"],
@@ -794,9 +781,6 @@ async def get_seller_order_detail(
     status_history = await _load_status_history(session, order_id)
     active_proposals = await _load_active_proposals(session, order_id)
     cod_discrepancy = await _load_cod_discrepancy(session, order_id)
-    failed_handover_signed_url = await _sign_failed_handover_image(
-        row["failed_handover_image_path"]
-    )
 
     return SellerOrderDetailResponse(
         id=row["id"],
@@ -848,7 +832,7 @@ async def get_seller_order_detail(
         failed_handover_reason=row["failed_handover_reason"],
         failed_handover_evidence_note=row["failed_handover_evidence_note"],
         failed_handover_image_path=row["failed_handover_image_path"],
-        failed_handover_image_signed_url=failed_handover_signed_url,
+        failed_handover_image_signed_url=None,
         failed_handover_admin_status=row["failed_handover_admin_status"],
         cod_discrepancy=cod_discrepancy,
         created_at=row["created_at"],
