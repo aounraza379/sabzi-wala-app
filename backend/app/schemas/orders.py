@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.services.storage import is_safe_storage_path
 
@@ -30,6 +30,8 @@ FailedHandoverReason = Literal[
     "SEL_FAILED",
 ]
 PrepCancelDecision = Literal["ACCEPT", "REJECT"]
+UnavailableItemAction = Literal["REMOVE", "SUBSTITUTE", "SET_QTY"]
+UnavailableProposalDecision = Literal["APPROVE", "REJECT"]
 EmergencyCancelReasonCode = Literal[
     "SEL_OUT_OF_STOCK",
     "SEL_SHOP_CLOSED_UNAVAILABLE",
@@ -218,6 +220,80 @@ class OrderEmergencyCancelRequest(BaseModel):
         return _clean_required_text(value, "note")
 
 
+class UnavailableItemInput(BaseModel):
+    listing_id: uuid.UUID
+    action: UnavailableItemAction
+    target_listing_id: uuid.UUID | None = None
+    new_quantity: Decimal = Field(
+        ...,
+        ge=Decimal("0"),
+        le=Decimal("9999999.999"),
+        allow_inf_nan=False,
+    )
+
+    @field_validator("new_quantity", mode="after")
+    @classmethod
+    def _quantize_new_quantity(cls, value: Decimal) -> Decimal:
+        exp = value.as_tuple().exponent
+        if not isinstance(exp, int) or exp < -3:
+            raise ValueError("new_quantity must have at most 3 decimal places.")
+        return value.quantize(_THREE_DP, rounding=ROUND_HALF_UP)
+
+    @model_validator(mode="after")
+    def _validate_action_rules(self) -> UnavailableItemInput:
+        zero = Decimal("0.000")
+        if self.action == "REMOVE":
+            if self.new_quantity != zero:
+                raise ValueError("REMOVE action requires new_quantity == 0.")
+            if self.target_listing_id is not None:
+                raise ValueError("REMOVE action must not specify target_listing_id.")
+        elif self.action == "SET_QTY":
+            if self.new_quantity <= zero:
+                raise ValueError("SET_QTY action requires new_quantity > 0.")
+            if self.target_listing_id not in (None, self.listing_id):
+                raise ValueError("SET_QTY target_listing_id must be null or match listing_id.")
+        elif self.action == "SUBSTITUTE":
+            if self.target_listing_id is None or self.target_listing_id == self.listing_id:
+                raise ValueError(
+                    "SUBSTITUTE action requires target_listing_id different from listing_id."
+                )
+            if self.new_quantity <= zero:
+                raise ValueError("SUBSTITUTE action requires new_quantity > 0.")
+        return self
+
+
+class OrderUnavailableItemsRequest(BaseModel):
+    unavailable_items: list[UnavailableItemInput] = Field(..., min_length=1, max_length=100)
+    accept_remaining_if_placed: bool = False
+    eta_minutes: int | None = Field(default=None, ge=5, le=240)
+    reason_note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("reason_note", mode="before")
+    @classmethod
+    def _strip_optional_reason_note(cls, value: Any) -> Any:
+        return _clean_optional_text(value, "reason_note")
+
+    @field_validator("unavailable_items", mode="after")
+    @classmethod
+    def _unique_listing_ids(cls, items: list[UnavailableItemInput]) -> list[UnavailableItemInput]:
+        seen: set[uuid.UUID] = set()
+        for item in items:
+            if item.listing_id in seen:
+                raise ValueError(f"Duplicate listing_id in unavailable_items: {item.listing_id}")
+            seen.add(item.listing_id)
+        return items
+
+
+class OrderUnavailableProposalRespondRequest(BaseModel):
+    decision: UnavailableProposalDecision
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _strip_optional_note(cls, value: Any) -> Any:
+        return _clean_optional_text(value, "note")
+
+
 class CodDiscrepancySummary(BaseModel):
     id: uuid.UUID
     order_id: uuid.UUID
@@ -354,6 +430,7 @@ class CustomerOrderDetailResponse(BaseModel):
     promised_eta_at: datetime | None = None
     revised_eta_at: datetime | None = None
     unavailable_pref: UnavailablePref
+    unavailable_origin_state: str | None = None
     customer_contact_phone: str | None = None
     contact_phone: str | None = None
     phone_masked: bool
@@ -448,6 +525,7 @@ class SellerOrderDetailResponse(BaseModel):
     promised_eta_at: datetime | None = None
     revised_eta_at: datetime | None = None
     unavailable_pref: UnavailablePref
+    unavailable_origin_state: str | None = None
     contact_phone: str | None = None
     phone_masked: bool
     delivery_area_id: uuid.UUID | None = None

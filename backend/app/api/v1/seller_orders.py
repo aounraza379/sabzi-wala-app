@@ -24,6 +24,7 @@ from app.schemas.orders import (
     OrderHandoverRequest,
     OrderPrepCancelRespondRequest,
     OrderRejectRequest,
+    OrderUnavailableItemsRequest,
     SellerOrderDetailResponse,
     SellerOrderListResponse,
     SellerOrderTab,
@@ -39,6 +40,7 @@ from app.services.orders.lifecycle import (
     respond_prep_cancel_order,
     start_preparing_order,
 )
+from app.services.orders.unavailable import flag_unavailable_items
 from app.services.orders.views import get_seller_order_detail, list_seller_orders
 from app.services.storage import DISPUTE_EVIDENCE_BUCKET
 
@@ -305,5 +307,26 @@ async def post_seller_order_emergency_cancel(
         current_user=current_user,
         reason_code=payload.reason_code,
         note=payload.note,
+        now_utc=now_utc,
+    )
+
+
+@router.post("/{order_id}/unavailable-items", response_model=SellerOrderDetailResponse)
+@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+async def post_seller_order_unavailable_items(
+    request: Request,
+    response: Response,
+    order_id: uuid.UUID,
+    payload: OrderUnavailableItemsRequest,
+    current_user: CurrentUser = Depends(require_seller),
+    session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
+) -> SellerOrderDetailResponse:
+    """Flag unavailable items on a PLACED, ACCEPTED, or PREPARING order (`06` §8.2, OP-05)."""
+    return await flag_unavailable_items(
+        session,
+        order_id=order_id,
+        current_user=current_user,
+        payload=payload,
         now_utc=now_utc,
     )
