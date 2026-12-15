@@ -75,6 +75,40 @@ class OrderCreateRequest(BaseModel):
         return normalize_pk_phone(value)
 
 
+class OrderAcceptRequest(BaseModel):
+    eta_minutes: int | None = Field(default=None, ge=5, le=240)
+
+
+class OrderRejectRequest(BaseModel):
+    reason: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _strip_non_blank_reason(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                raise ValueError("reason must not be blank.")
+            return stripped
+        return value
+
+
+class OrderDispatchRequest(BaseModel):
+    revised_eta_minutes: int | None = Field(default=None, ge=5, le=240)
+
+
+class OrderCancelRequest(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _strip_optional_note(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped if stripped else None
+        return value
+
+
 class OrderItemSnapshotResponse(BaseModel):
     id: uuid.UUID
     listing_id: uuid.UUID

@@ -5,16 +5,26 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, require_seller
 from app.core.db import get_db
 from app.core.rate_limit import RATE_LIMIT_AUTH_ACCOUNT, limiter
 from app.schemas.orders import (
+    OrderAcceptRequest,
+    OrderDispatchRequest,
+    OrderRejectRequest,
     SellerOrderDetailResponse,
     SellerOrderListResponse,
     SellerOrderTab,
+)
+from app.services.orders.lifecycle import (
+    accept_order,
+    dispatch_order,
+    mark_ready_for_pickup,
+    reject_order,
+    start_preparing_order,
 )
 from app.services.orders.views import get_seller_order_detail, list_seller_orders
 
@@ -66,5 +76,106 @@ async def get_seller_order(
         session,
         order_id=order_id,
         seller_id=current_user.seller_id,
+        now_utc=now_utc,
+    )
+
+
+@router.post("/{order_id}/accept", response_model=SellerOrderDetailResponse)
+@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+async def post_seller_order_accept(
+    request: Request,
+    response: Response,
+    order_id: uuid.UUID,
+    payload: OrderAcceptRequest | None = Body(default=None),
+    current_user: CurrentUser = Depends(require_seller),
+    session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
+) -> SellerOrderDetailResponse:
+    """Accept a PLACED order, atomically reserving NUMERICAL stock (`06` §8.1)."""
+    return await accept_order(
+        session,
+        order_id=order_id,
+        current_user=current_user,
+        eta_minutes=payload.eta_minutes if payload is not None else None,
+        now_utc=now_utc,
+    )
+
+
+@router.post("/{order_id}/reject", response_model=SellerOrderDetailResponse)
+@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+async def post_seller_order_reject(
+    request: Request,
+    response: Response,
+    order_id: uuid.UUID,
+    payload: OrderRejectRequest,
+    current_user: CurrentUser = Depends(require_seller),
+    session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
+) -> SellerOrderDetailResponse:
+    """Reject a PLACED order with a required reason (`06` §8.1)."""
+    return await reject_order(
+        session,
+        order_id=order_id,
+        current_user=current_user,
+        reason=payload.reason,
+        now_utc=now_utc,
+    )
+
+
+@router.post("/{order_id}/start-preparing", response_model=SellerOrderDetailResponse)
+@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+async def post_seller_order_start_preparing(
+    request: Request,
+    response: Response,
+    order_id: uuid.UUID,
+    current_user: CurrentUser = Depends(require_seller),
+    session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
+) -> SellerOrderDetailResponse:
+    """Move an ACCEPTED order to PREPARING (`06` §8.1)."""
+    return await start_preparing_order(
+        session,
+        order_id=order_id,
+        current_user=current_user,
+        now_utc=now_utc,
+    )
+
+
+@router.post("/{order_id}/ready-for-pickup", response_model=SellerOrderDetailResponse)
+@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+async def post_seller_order_ready_for_pickup(
+    request: Request,
+    response: Response,
+    order_id: uuid.UUID,
+    current_user: CurrentUser = Depends(require_seller),
+    session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
+) -> SellerOrderDetailResponse:
+    """Mark a PICKUP order in PREPARING as READY_FOR_PICKUP (`06` §8.1)."""
+    return await mark_ready_for_pickup(
+        session,
+        order_id=order_id,
+        current_user=current_user,
+        now_utc=now_utc,
+    )
+
+
+@router.post("/{order_id}/dispatch", response_model=SellerOrderDetailResponse)
+@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+async def post_seller_order_dispatch(
+    request: Request,
+    response: Response,
+    order_id: uuid.UUID,
+    payload: OrderDispatchRequest | None = Body(default=None),
+    current_user: CurrentUser = Depends(require_seller),
+    session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
+) -> SellerOrderDetailResponse:
+    """Dispatch a DELIVERY order in PREPARING to OUT_FOR_DELIVERY (`06` §8.1)."""
+    return await dispatch_order(
+        session,
+        order_id=order_id,
+        current_user=current_user,
+        revised_eta_minutes=payload.revised_eta_minutes if payload is not None else None,
         now_utc=now_utc,
     )
