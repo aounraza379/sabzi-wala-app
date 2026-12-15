@@ -18,7 +18,7 @@ SellerOrderTab = Literal["new", "preparing", "dispatch_ready", "completed", "can
 
 _THREE_DP = Decimal("0.001")
 _PHONE_STRIP_RE = re.compile(r"[\s\-()]+")
-_PK_MOBILE_CANONICAL_RE = re.compile(r"^\+923\d{9}$")
+_PK_MOBILE_CANONICAL_RE = re.compile(r"^\+923[0-9]{9}$")
 
 
 def normalize_pk_phone(raw: str) -> str:
@@ -50,7 +50,7 @@ def quantize_order_qty(value: Decimal) -> Decimal:
 
 class OrderItemInput(BaseModel):
     listing_id: uuid.UUID
-    quantity: Decimal = Field(..., gt=Decimal("0"), le=Decimal("9999999.999"))
+    quantity: Decimal = Field(..., gt=Decimal("0"), le=Decimal("9999999.999"), allow_inf_nan=False)
 
     @field_validator("quantity", mode="after")
     @classmethod

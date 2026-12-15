@@ -708,7 +708,12 @@ async def test_checkout_failure_paths_403_404_409_422(
     seller_only_uid = await _seed_user(db_rollback_session, roles=("seller",))
     banned_uid = await _seed_user(db_rollback_session, is_banned=True)
     restricted_uid = await _seed_user(
-        db_rollback_session, is_restricted=True, restriction_until=FIXED_OPEN_NOW + timedelta(days=2)
+        db_rollback_session, is_restricted=True, restriction_until=None
+    )
+    expired_restricted_uid = await _seed_user(
+        db_rollback_session,
+        is_restricted=True,
+        restriction_until=min(FIXED_OPEN_NOW, datetime.now(timezone.utc)) - timedelta(days=1),
     )
     anon_uid = await _seed_user(db_rollback_session, anonymized_at=FIXED_OPEN_NOW)
 
@@ -788,6 +793,22 @@ async def test_checkout_failure_paths_403_404_409_422(
             )
             assert r.status_code == 403
             assert r.json()["error"]["code"] == expected_code
+
+        # Expired restriction MUST be allowed through (not blocked as 403)
+        r_exp_res = await client.post(
+            "/api/v1/orders",
+            headers={
+                "Authorization": f"Bearer {local_es256_keys.mint_token(sub=str(expired_restricted_uid))}",
+                "Idempotency-Key": "f-exp-restricted",
+            },
+            json={
+                "seller_id": str(seller_id),
+                "fulfilment_type": "PICKUP",
+                "contact_phone": "+923001234567",
+                "items": [{"listing_id": str(lid_ok), "quantity": "2.000"}],
+            },
+        )
+        assert r_exp_res.status_code == 201, r_exp_res.text
 
         # 403 unverified seller
         r_unv = await client.post(
@@ -1608,6 +1629,499 @@ async def test_real_db_concurrent_deletion_vs_checkout_both_orderings(
                 )
             ).scalar_one()
             assert anon_at is None
+    finally:
+        monkeypatch.undo()
+        await app_engine_b.dispose()
+        await verify_engine_b.dispose()
+        _purge_real_db_fixture(ids_b)
+
+
+# ---------------------------------------------------------------------------
+# 7. Auditor Hardening: Unicode phone, NaN/Inf/sub-precision, overflow, slots/pickup,
+#    idempotency parity on slots/pickup, and non-zero platform_settings
+# ---------------------------------------------------------------------------
+
+
+async def test_checkout_numeric_unicode_overflow_slot_pickup_idempotency_and_platform_settings(
+    db_rollback_session: AsyncSession,
+    local_es256_keys: LocalES256Keys,
+) -> None:
+    city_id, areas = await _get_fsd_city_and_areas(db_rollback_session)
+    customer_id = await _seed_user(db_rollback_session)
+    _, seller_id, cat_id = await _seed_seller(
+        db_rollback_session,
+        city_id=city_id,
+        area_id=areas[0],
+        default_delivery_fee_pkr=Decimal("50.00"),
+        min_order_amount_pkr=None,
+    )
+    lid_small = await _add_listing(
+        db_rollback_session,
+        seller_id=seller_id,
+        category_id=cat_id,
+        title_en="Mint",
+        price_pkr=Decimal("10.00"),
+        stock_mode="TOGGLE",
+        stock_qty=None,
+    )
+    lid_hi1 = await _add_listing(
+        db_rollback_session,
+        seller_id=seller_id,
+        category_id=cat_id,
+        title_en="Bulk Saffron A",
+        price_pkr=Decimal("60000.00"),
+        stock_mode="TOGGLE",
+        stock_qty=None,
+    )
+    lid_hi2 = await _add_listing(
+        db_rollback_session,
+        seller_id=seller_id,
+        category_id=cat_id,
+        title_en="Bulk Saffron B",
+        price_pkr=Decimal("60000.00"),
+        stock_mode="TOGGLE",
+        stock_qty=None,
+    )
+    lid_near_cap = await _add_listing(
+        db_rollback_session,
+        seller_id=seller_id,
+        category_id=cat_id,
+        title_en="Near Cap Bulk",
+        price_pkr=Decimal("99999.99"),
+        stock_mode="TOGGLE",
+        stock_qty=None,
+    )
+    addr_id = await _seed_address(
+        db_rollback_session, user_id=customer_id, city_id=city_id, area_id=areas[0]
+    )
+
+    app = _build_app(db_rollback_session, local_es256_keys)
+    tok = local_es256_keys.mint_token(sub=str(customer_id))
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        # 1. Unicode digits in phone -> 422 VALIDATION_ERROR
+        for idx, bad_phone in enumerate(("+923۰۰۰۰۰۰۰۰۰", "03۰۰1234567")):
+            limiter.reset()
+            r_uni = await client.post(
+                "/api/v1/orders",
+                headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": f"uni-{idx}"},
+                json={
+                    "seller_id": str(seller_id),
+                    "fulfilment_type": "PICKUP",
+                    "contact_phone": bad_phone,
+                    "items": [{"listing_id": str(lid_small), "quantity": "1.000"}],
+                },
+            )
+            assert r_uni.status_code == 422, f"Expected 422 for {bad_phone}, got {r_uni.status_code}"
+            assert r_uni.json()["error"]["code"] == "VALIDATION_ERROR"
+
+        # 2. NaN, Infinity, -Infinity, and sub-precision 0.0004 -> 422 VALIDATION_ERROR
+        for bad_qty in ("NaN", "Infinity", "-Infinity", "0.0004"):
+            limiter.reset()
+            r_qty = await client.post(
+                "/api/v1/orders",
+                headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": f"qty-{bad_qty}"},
+                json={
+                    "seller_id": str(seller_id),
+                    "fulfilment_type": "PICKUP",
+                    "contact_phone": "+923001234567",
+                    "items": [{"listing_id": str(lid_small), "quantity": bad_qty}],
+                },
+            )
+            assert r_qty.status_code == 422, f"Expected 422 for qty={bad_qty}, got {r_qty.status_code}"
+            assert r_qty.json()["error"]["code"] == "VALIDATION_ERROR"
+
+        # 3. Aggregated duplicate listing_id quantity > 9999999.999 -> 422 VALIDATION_ERROR
+        limiter.reset()
+        r_agg_over = await client.post(
+            "/api/v1/orders",
+            headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "agg-over"},
+            json={
+                "seller_id": str(seller_id),
+                "fulfilment_type": "PICKUP",
+                "contact_phone": "+923001234567",
+                "items": [
+                    {"listing_id": str(lid_small), "quantity": "6000000.000"},
+                    {"listing_id": str(lid_small), "quantity": "5000000.000"},
+                ],
+            },
+        )
+        assert r_agg_over.status_code == 422
+        assert r_agg_over.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert r_agg_over.json()["error"]["details"]["reason"] == "INVALID_ITEM_QUANTITY"
+
+        # 4. AMOUNT_OVERFLOW: line_total > 99999999.99
+        limiter.reset()
+        r_line_over = await client.post(
+            "/api/v1/orders",
+            headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "line-over"},
+            json={
+                "seller_id": str(seller_id),
+                "fulfilment_type": "PICKUP",
+                "contact_phone": "+923001234567",
+                "items": [{"listing_id": str(lid_hi1), "quantity": "2000.000"}],  # 120,000,000.00
+            },
+        )
+        assert r_line_over.status_code == 422
+        assert r_line_over.json()["error"]["details"]["reason"] == "AMOUNT_OVERFLOW"
+
+        # 5. AMOUNT_OVERFLOW: items_subtotal_pkr > 99999999.99 (each line <= cap, sum > cap)
+        limiter.reset()
+        r_sub_over = await client.post(
+            "/api/v1/orders",
+            headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "sub-over"},
+            json={
+                "seller_id": str(seller_id),
+                "fulfilment_type": "PICKUP",
+                "contact_phone": "+923001234567",
+                "items": [
+                    {"listing_id": str(lid_hi1), "quantity": "1000.000"},  # 60,000,000.00
+                    {"listing_id": str(lid_hi2), "quantity": "1000.000"},  # 60,000,000.00
+                ],
+            },
+        )
+        assert r_sub_over.status_code == 422
+        assert r_sub_over.json()["error"]["details"]["reason"] == "AMOUNT_OVERFLOW"
+
+        # 6. AMOUNT_OVERFLOW: total_cod_due_pkr > 99999999.99 (subtotal 99,999,990.00 + delivery 50.00)
+        limiter.reset()
+        r_tot_over = await client.post(
+            "/api/v1/orders",
+            headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "tot-over"},
+            json={
+                "seller_id": str(seller_id),
+                "fulfilment_type": "DELIVERY",
+                "delivery_address_id": str(addr_id),
+                "contact_phone": "+923001234567",
+                "items": [{"listing_id": str(lid_near_cap), "quantity": "1000.000"}],
+            },
+        )
+        assert r_tot_over.status_code == 422
+        assert r_tot_over.json()["error"]["details"]["reason"] == "AMOUNT_OVERFLOW"
+
+        # 7. IMMEDIATE with scheduled_slot_start/end -> 422
+        limiter.reset()
+        r_imm_slot = await client.post(
+            "/api/v1/orders",
+            headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "imm-slot"},
+            json={
+                "seller_id": str(seller_id),
+                "fulfilment_type": "PICKUP",
+                "schedule_type": "IMMEDIATE",
+                "scheduled_slot_start": "2026-12-09T09:00:00Z",
+                "scheduled_slot_end": "2026-12-09T10:00:00Z",
+                "contact_phone": "+923001234567",
+                "items": [{"listing_id": str(lid_small), "quantity": "1.000"}],
+            },
+        )
+        assert r_imm_slot.status_code == 422
+        assert r_imm_slot.json()["error"]["details"]["reason"] == "IMMEDIATE_ORDER_CANNOT_HAVE_SLOTS"
+
+        # 8. PICKUP with delivery_address_id -> 422
+        limiter.reset()
+        r_pick_addr = await client.post(
+            "/api/v1/orders",
+            headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "pick-addr"},
+            json={
+                "seller_id": str(seller_id),
+                "fulfilment_type": "PICKUP",
+                "delivery_address_id": str(addr_id),
+                "contact_phone": "+923001234567",
+                "items": [{"listing_id": str(lid_small), "quantity": "1.000"}],
+            },
+        )
+        assert r_pick_addr.status_code == 422
+        assert r_pick_addr.json()["error"]["details"]["reason"] == "PICKUP_ADDRESS_NOT_ALLOWED"
+
+        # 9. Non-zero platform_settings (fee + commission bps with ROUND_HALF_UP .005 boundary)
+        #    subtotal = 10.00, commission_rate_bps = 255 -> 10.00 * 255 / 10000 = 0.255 -> 0.26 (ROUND_HALF_UP)
+        await db_rollback_session.execute(
+            text(
+                """
+                UPDATE public.platform_settings
+                SET default_platform_fee_pkr = 12.50,
+                    default_commission_rate_bps = 255
+                WHERE singleton_key = 'default'
+                """
+            )
+        )
+        limiter.reset()
+        pickup_base = {
+            "seller_id": str(seller_id),
+            "fulfilment_type": "PICKUP",
+            "contact_phone": "+923001234567",
+            "items": [{"listing_id": str(lid_small), "quantity": "1.000"}],
+        }
+        r_ps = await client.post(
+            "/api/v1/orders",
+            headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "ps-pickup-1"},
+            json=pickup_base,
+        )
+        assert r_ps.status_code == 201, r_ps.text
+        ps_body = r_ps.json()
+        assert Decimal(ps_body["items_subtotal_pkr"]) == Decimal("10.00")
+        assert Decimal(ps_body["platform_fee_pkr"]) == Decimal("12.50")
+        assert ps_body["commission_rate_bps"] == 255
+        assert Decimal(ps_body["commission_amount_pkr"]) == Decimal("0.26")
+        assert Decimal(ps_body["total_cod_due_pkr"]) == Decimal("22.50")
+
+        # 10. 409 IDEMPOTENCY_CONFLICT when retrying valid PICKUP key with injected slots or delivery_address_id
+        for conflict_payload in (
+            {**pickup_base, "scheduled_slot_start": "2026-12-09T09:00:00Z"},
+            {**pickup_base, "scheduled_slot_end": "2026-12-09T10:00:00Z"},
+            {**pickup_base, "delivery_address_id": str(addr_id)},
+        ):
+            limiter.reset()
+            rc = await client.post(
+                "/api/v1/orders",
+                headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "ps-pickup-1"},
+                json=conflict_payload,
+            )
+            assert rc.status_code == 409, f"Expected 409 for {conflict_payload}, got {rc.status_code}: {rc.text}"
+            assert rc.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+
+
+# ---------------------------------------------------------------------------
+# 8. Real-DB Concurrency Test: Simultaneous 3-PLACED Cap Enforcement
+# ---------------------------------------------------------------------------
+
+
+async def test_real_db_concurrent_max_three_placed_orders_cap(
+    local_es256_keys: LocalES256Keys,
+) -> None:
+    """With 2 committed PLACED orders, 2 simultaneous checkouts -> 1x 201 + 1x 409 MAX_OPEN_ORDERS_REACHED, 3 total."""
+    settings = get_settings()
+    ids = _seed_real_db_fixture()
+    app_engine = create_db_engine(settings)
+    verify_engine = create_db_engine(settings)
+
+    app = create_app()
+    app.state.engine = app_engine
+    app.state.session_factory = create_session_factory(app_engine)
+    app.state.jwks_client = make_mock_jwks_client(local_es256_keys.jwks_payload)
+    app.dependency_overrides[get_orders_utc_now] = lambda: FIXED_OPEN_NOW
+    assert get_db not in app.dependency_overrides
+
+    tok = local_es256_keys.mint_token(sub=str(ids["customer_id"]))
+    payload = {
+        "seller_id": str(ids["seller_id"]),
+        "fulfilment_type": "PICKUP",
+        "contact_phone": "+923001234567",
+        "items": [{"listing_id": str(ids["listing_id"]), "quantity": "1.000"}],
+    }
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            # Seed 2 committed PLACED orders via the real endpoint
+            for i in range(2):
+                r_seed = await client.post(
+                    "/api/v1/orders",
+                    headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": f"conc-cap-seed-{i}"},
+                    json=payload,
+                )
+                assert r_seed.status_code == 201, r_seed.text
+
+            # Fire 2 simultaneous checkouts with distinct Idempotency-Keys
+            r1, r2 = await asyncio.gather(
+                client.post(
+                    "/api/v1/orders",
+                    headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "conc-cap-race-a"},
+                    json=payload,
+                ),
+                client.post(
+                    "/api/v1/orders",
+                    headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": "conc-cap-race-b"},
+                    json=payload,
+                ),
+            )
+
+        assert sorted([r1.status_code, r2.status_code]) == [201, 409], (
+            f"Expected [201, 409], got {r1.status_code}/{r2.status_code}: {r1.text} | {r2.text}"
+        )
+        conflict_resp = r1 if r1.status_code == 409 else r2
+        assert conflict_resp.json()["error"]["code"] == "MAX_OPEN_ORDERS_REACHED"
+        assert conflict_resp.json()["error"]["details"] == {"active_placed_count": 3, "max_allowed": 3}
+
+        async with verify_engine.connect() as conn:
+            placed_count = int(
+                (
+                    await conn.execute(
+                        text(
+                            "SELECT COUNT(*) FROM public.orders "
+                            "WHERE customer_id = :cid AND order_status = 'PLACED'"
+                        ),
+                        {"cid": ids["customer_id"]},
+                    )
+                ).scalar_one()
+            )
+            assert placed_count == 3
+    finally:
+        await app_engine.dispose()
+        await verify_engine.dispose()
+        _purge_real_db_fixture(ids)
+
+
+# ---------------------------------------------------------------------------
+# 9. Real-DB Concurrency Test: Seller Deletion vs Checkout (Both Orderings)
+# ---------------------------------------------------------------------------
+
+
+async def test_real_db_concurrent_seller_deletion_vs_checkout_both_orderings(
+    local_es256_keys: LocalES256Keys,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Deterministic real-DB serialization of seller deletion (Rank 2 FOR UPDATE) vs checkout (Rank 2 FOR SHARE)."""
+    settings = get_settings()
+
+    async def _noop_cleanup(_result: AnonymizationTxResult, _settings: Settings) -> str:
+        return "COMPLETED"
+
+    # --- Ordering A: Seller deletion commits first -> Checkout sees deleted_at IS NOT NULL -> 404 RESOURCE_NOT_FOUND ---
+    ids_a = _seed_real_db_fixture()
+    app_engine_a = create_db_engine(settings)
+    verify_engine_a = create_db_engine(settings)
+    try:
+        app_a = create_app()
+        app_a.state.engine = app_engine_a
+        app_a.state.session_factory = create_session_factory(app_engine_a)
+        app_a.state.jwks_client = make_mock_jwks_client(local_es256_keys.jwks_payload)
+        app_a.dependency_overrides[get_orders_utc_now] = lambda: FIXED_OPEN_NOW
+        app_a.dependency_overrides[get_external_cleanup_runner] = lambda: _noop_cleanup
+        assert get_db not in app_a.dependency_overrides
+
+        seller_del_locked = asyncio.Event()
+        checkout_entered = asyncio.Event()
+        real_exec_anon_a = account_api.execute_anonymization_tx
+        real_place_order_a = orders_api.place_order
+
+        async def _sync_seller_anon_a(*args: Any, **kwargs: Any) -> AnonymizationTxResult:
+            res = await real_exec_anon_a(*args, **kwargs)
+            seller_del_locked.set()
+            await checkout_entered.wait()
+            return res
+
+        async def _sync_checkout_a(*args: Any, **kwargs: Any) -> Any:
+            checkout_entered.set()
+            return await real_place_order_a(*args, **kwargs)
+
+        monkeypatch.setattr(account_api, "execute_anonymization_tx", _sync_seller_anon_a)
+        monkeypatch.setattr(orders_api, "place_order", _sync_checkout_a)
+
+        seller_tok_a = local_es256_keys.mint_token(sub=str(ids_a["seller_uid"]))
+        cust_tok_a = local_es256_keys.mint_token(sub=str(ids_a["customer_id"]))
+        payload_a = {
+            "seller_id": str(ids_a["seller_id"]),
+            "fulfilment_type": "PICKUP",
+            "contact_phone": "+923001234567",
+            "items": [{"listing_id": str(ids_a["listing_id"]), "quantity": "1.000"}],
+        }
+
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app_a), base_url="http://test") as client:
+            async def _run_checkout_a() -> httpx.Response:
+                await seller_del_locked.wait()
+                return await client.post(
+                    "/api/v1/orders",
+                    headers={"Authorization": f"Bearer {cust_tok_a}", "Idempotency-Key": "sel-race-a"},
+                    json=payload_a,
+                )
+
+            r_del_a, r_ord_a = await asyncio.gather(
+                client.post("/api/v1/account/deletion-request", headers={"Authorization": f"Bearer {seller_tok_a}"}),
+                _run_checkout_a(),
+            )
+
+        assert r_del_a.status_code == 200, r_del_a.text
+        assert r_ord_a.status_code == 404, r_ord_a.text
+        assert r_ord_a.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+
+        async with verify_engine_a.connect() as conn:
+            cnt = int(
+                (
+                    await conn.execute(
+                        text("SELECT COUNT(*) FROM public.orders WHERE seller_id = :sid"),
+                        {"sid": ids_a["seller_id"]},
+                    )
+                ).scalar_one()
+            )
+            assert cnt == 0
+    finally:
+        monkeypatch.undo()
+        await app_engine_a.dispose()
+        await verify_engine_a.dispose()
+        _purge_real_db_fixture(ids_a)
+
+    # --- Ordering B: Checkout commits PLACED order first -> Seller deletion sees 409 DELETION_BLOCKED ---
+    ids_b = _seed_real_db_fixture()
+    app_engine_b = create_db_engine(settings)
+    verify_engine_b = create_db_engine(settings)
+    try:
+        app_b = create_app()
+        app_b.state.engine = app_engine_b
+        app_b.state.session_factory = create_session_factory(app_engine_b)
+        app_b.state.jwks_client = make_mock_jwks_client(local_es256_keys.jwks_payload)
+        app_b.dependency_overrides[get_orders_utc_now] = lambda: FIXED_OPEN_NOW
+        app_b.dependency_overrides[get_external_cleanup_runner] = lambda: _noop_cleanup
+        assert get_db not in app_b.dependency_overrides
+
+        checkout_locked = asyncio.Event()
+        seller_del_entered = asyncio.Event()
+        real_exec_anon_b = account_api.execute_anonymization_tx
+        real_place_order_b = orders_api.place_order
+
+        async def _sync_checkout_b(*args: Any, **kwargs: Any) -> Any:
+            res = await real_place_order_b(*args, **kwargs)
+            checkout_locked.set()
+            await seller_del_entered.wait()
+            return res
+
+        async def _sync_seller_anon_b(*args: Any, **kwargs: Any) -> AnonymizationTxResult:
+            seller_del_entered.set()
+            return await real_exec_anon_b(*args, **kwargs)
+
+        monkeypatch.setattr(orders_api, "place_order", _sync_checkout_b)
+        monkeypatch.setattr(account_api, "execute_anonymization_tx", _sync_seller_anon_b)
+
+        seller_tok_b = local_es256_keys.mint_token(sub=str(ids_b["seller_uid"]))
+        cust_tok_b = local_es256_keys.mint_token(sub=str(ids_b["customer_id"]))
+        payload_b = {
+            "seller_id": str(ids_b["seller_id"]),
+            "fulfilment_type": "PICKUP",
+            "contact_phone": "+923001234567",
+            "items": [{"listing_id": str(ids_b["listing_id"]), "quantity": "1.000"}],
+        }
+
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app_b), base_url="http://test") as client:
+            async def _run_seller_del_b() -> httpx.Response:
+                await checkout_locked.wait()
+                return await client.post(
+                    "/api/v1/account/deletion-request",
+                    headers={"Authorization": f"Bearer {seller_tok_b}"},
+                )
+
+            r_ord_b, r_del_b = await asyncio.gather(
+                client.post(
+                    "/api/v1/orders",
+                    headers={"Authorization": f"Bearer {cust_tok_b}", "Idempotency-Key": "sel-race-b"},
+                    json=payload_b,
+                ),
+                _run_seller_del_b(),
+            )
+
+        assert r_ord_b.status_code == 201, r_ord_b.text
+        created_oid = r_ord_b.json()["id"]
+        assert r_del_b.status_code == 409, r_del_b.text
+        err_b = r_del_b.json()["error"]
+        assert err_b["code"] == "DELETION_BLOCKED_ACTIVE_ORDERS_OR_DISPUTES"
+        assert created_oid in err_b["details"]["blocking_order_ids"]
+
+        async with verify_engine_b.connect() as conn:
+            seller_anon = (
+                await conn.execute(
+                    text("SELECT anonymized_at FROM public.seller_profiles WHERE id = :sid"),
+                    {"sid": ids_b["seller_id"]},
+                )
+            ).scalar_one()
+            assert seller_anon is None
     finally:
         monkeypatch.undo()
         await app_engine_b.dispose()
