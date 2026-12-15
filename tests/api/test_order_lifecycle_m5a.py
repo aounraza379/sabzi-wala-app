@@ -44,7 +44,8 @@ def _build_app(
     app.state.jwks_client = make_mock_jwks_client(keys.jwks_payload)
 
     async def _override_get_db():
-        yield session
+        async with session.begin_nested():
+            yield session
 
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_orders_utc_now] = lambda: fixed_now
@@ -1059,6 +1060,9 @@ async def test_auth_ownership_404_and_state_matrix_guards(
     city_id, area_id = await _get_fsd_city_and_area(db_rollback_session)
     customer_id = await _seed_user(db_rollback_session)
     other_customer_id = await _seed_user(db_rollback_session)
+    non_customer_id = await _seed_user(
+        db_rollback_session, roles=("operational_admin",), full_name="Op Admin Only"
+    )
     seller_uid, seller_id, cat_id = await _seed_seller(
         db_rollback_session, city_id=city_id, area_id=area_id
     )
@@ -1082,6 +1086,7 @@ async def test_auth_ownership_404_and_state_matrix_guards(
     app = _build_app(db_rollback_session, local_es256_keys)
     cust_tok = local_es256_keys.mint_token(sub=str(customer_id))
     other_cust_tok = local_es256_keys.mint_token(sub=str(other_customer_id))
+    non_cust_tok = local_es256_keys.mint_token(sub=str(non_customer_id))
     seller_tok = local_es256_keys.mint_token(sub=str(seller_uid))
     other_seller_tok = local_es256_keys.mint_token(sub=str(other_seller_uid))
     susp_seller_tok = local_es256_keys.mint_token(sub=str(susp_seller_uid))
@@ -1129,6 +1134,15 @@ async def test_auth_ownership_404_and_state_matrix_guards(
         )
         assert r_oc.status_code == 403
         assert r_oc.json()["error"]["code"] == "RESOURCE_OWNERSHIP_DENIED"
+
+        # Non-customer role on customer cancel -> 403 FORBIDDEN_ROLE
+        limiter.reset()
+        r_nc = await client.post(
+            f"/api/v1/orders/{oid}/cancel",
+            headers={"Authorization": f"Bearer {non_cust_tok}"},
+        )
+        assert r_nc.status_code == 403
+        assert r_nc.json()["error"]["code"] == "FORBIDDEN_ROLE"
 
         # 404 on unknown order_id
         missing_id = uuid.uuid4()
@@ -1202,6 +1216,135 @@ async def test_auth_ownership_404_and_state_matrix_guards(
         )
         assert r_insuff.status_code == 409
         assert r_insuff.json()["error"]["code"] == "INSUFFICIENT_STOCK"
+
+        # Prove rollback: nothing changed in DB after 409 ITEM_UNAVAILABLE / INSUFFICIENT_STOCK
+        ord_after_fail = (
+            await db_rollback_session.execute(
+                text("SELECT order_status, stock_reserved_at FROM public.orders WHERE id = :oid"),
+                {"oid": uuid.UUID(oid)},
+            )
+        ).mappings().one()
+        assert ord_after_fail["order_status"] == "PLACED"
+        assert ord_after_fail["stock_reserved_at"] is None
+        op01_status = (
+            await db_rollback_session.execute(
+                text(
+                    "SELECT status FROM public.scheduled_jobs "
+                    "WHERE order_id = :oid AND job_type = 'OP01_SELLER_RESPONSE'"
+                ),
+                {"oid": uuid.UUID(oid)},
+            )
+        ).scalar_one()
+        assert op01_status == "PENDING"
+        qty_after_fail = (
+            await db_rollback_session.execute(
+                text("SELECT stock_qty FROM public.seller_listings WHERE id = :lid"),
+                {"lid": lid},
+            )
+        ).scalar_one()
+        assert Decimal(qty_after_fail) == Decimal("1.000")
+        mov_cnt_after_fail = int(
+            (
+                await db_rollback_session.execute(
+                    text("SELECT COUNT(*) FROM public.stock_movements WHERE order_id = :oid"),
+                    {"oid": uuid.UUID(oid)},
+                )
+            ).scalar_one()
+        )
+        assert mov_cnt_after_fail == 0
+        hist_cnt_after_fail = int(
+            (
+                await db_rollback_session.execute(
+                    text("SELECT COUNT(*) FROM public.order_status_history WHERE order_id = :oid"),
+                    {"oid": uuid.UUID(oid)},
+                )
+            ).scalar_one()
+        )
+        assert hist_cnt_after_fail == 1
+
+        # Multi-item 409 INSUFFICIENT_STOCK rollback check: item 1 sufficient, item 2 insufficient
+        lid_ok = await _add_listing(
+            db_rollback_session,
+            seller_id=seller_id,
+            category_id=cat_id,
+            title_en="Potato",
+            stock_qty=Decimal("8.000"),
+        )
+        lid_short = await _add_listing(
+            db_rollback_session,
+            seller_id=seller_id,
+            category_id=cat_id,
+            title_en="Ginger",
+            stock_qty=Decimal("5.000"),
+        )
+        o_multi = await _place_order_via_api(
+            client,
+            cust_tok=cust_tok,
+            seller_id=seller_id,
+            fulfilment_type="PICKUP",
+            items=[
+                {"listing_id": str(lid_ok), "quantity": "2.000"},
+                {"listing_id": str(lid_short), "quantity": "3.000"},
+            ],
+        )
+        oid_multi = uuid.UUID(o_multi["id"])
+        # Reduce item 2 stock below requested qty after placement
+        await db_rollback_session.execute(
+            text("UPDATE public.seller_listings SET stock_qty = 1.000 WHERE id = :lid"),
+            {"lid": lid_short},
+        )
+        limiter.reset()
+        r_multi_insuff = await client.post(
+            f"/api/v1/seller/orders/{oid_multi}/accept",
+            headers={"Authorization": f"Bearer {seller_tok}"},
+        )
+        assert r_multi_insuff.status_code == 409
+        assert r_multi_insuff.json()["error"]["code"] == "INSUFFICIENT_STOCK"
+
+        # Verify item 1 stock unchanged, 0 movements, order still PLACED, OP01 still PENDING
+        ok_qty = (
+            await db_rollback_session.execute(
+                text("SELECT stock_qty FROM public.seller_listings WHERE id = :lid"),
+                {"lid": lid_ok},
+            )
+        ).scalar_one()
+        assert Decimal(ok_qty) == Decimal("8.000")
+        multi_ord = (
+            await db_rollback_session.execute(
+                text("SELECT order_status, stock_reserved_at FROM public.orders WHERE id = :oid"),
+                {"oid": oid_multi},
+            )
+        ).mappings().one()
+        assert multi_ord["order_status"] == "PLACED"
+        assert multi_ord["stock_reserved_at"] is None
+        multi_op01 = (
+            await db_rollback_session.execute(
+                text(
+                    "SELECT status FROM public.scheduled_jobs "
+                    "WHERE order_id = :oid AND job_type = 'OP01_SELLER_RESPONSE'"
+                ),
+                {"oid": oid_multi},
+            )
+        ).scalar_one()
+        assert multi_op01 == "PENDING"
+        multi_movs = int(
+            (
+                await db_rollback_session.execute(
+                    text("SELECT COUNT(*) FROM public.stock_movements WHERE order_id = :oid"),
+                    {"oid": oid_multi},
+                )
+            ).scalar_one()
+        )
+        assert multi_movs == 0
+        multi_hist = int(
+            (
+                await db_rollback_session.execute(
+                    text("SELECT COUNT(*) FROM public.order_status_history WHERE order_id = :oid"),
+                    {"oid": oid_multi},
+                )
+            ).scalar_one()
+        )
+        assert multi_hist == 1
 
         # Restore stock & accept
         await db_rollback_session.execute(
@@ -1502,6 +1645,7 @@ async def test_real_db_concurrent_competing_accepts_for_last_stock(
 
         assert sorted([r1.status_code, r2.status_code]) == [200, 409], f"{r1.status_code}/{r2.status_code}: {r1.text} | {r2.text}"
         loser = r1 if r1.status_code == 409 else r2
+        loser_oid = uuid.UUID(o1["id"]) if r1.status_code == 409 else uuid.UUID(o2["id"])
         assert loser.json()["error"]["code"] == "INSUFFICIENT_STOCK"
 
         async with verify_engine.connect() as conn:
@@ -1521,6 +1665,54 @@ async def test_real_db_concurrent_competing_accepts_for_last_stock(
                 ).scalar_one()
             )
             assert mov_cnt == 1
+
+            # Verify losing order rolled back cleanly (nothing changed)
+            loser_ord = (
+                await conn.execute(
+                    text(
+                        "SELECT order_status, stock_reserved_at, accepted_at "
+                        "FROM public.orders WHERE id = :oid"
+                    ),
+                    {"oid": loser_oid},
+                )
+            ).mappings().one()
+            assert loser_ord["order_status"] == "PLACED"
+            assert loser_ord["stock_reserved_at"] is None
+            assert loser_ord["accepted_at"] is None
+
+            loser_op01 = (
+                await conn.execute(
+                    text(
+                        "SELECT status FROM public.scheduled_jobs "
+                        "WHERE order_id = :oid AND job_type = 'OP01_SELLER_RESPONSE'"
+                    ),
+                    {"oid": loser_oid},
+                )
+            ).scalar_one()
+            assert loser_op01 == "PENDING"
+
+            loser_hist = int(
+                (
+                    await conn.execute(
+                        text("SELECT COUNT(*) FROM public.order_status_history WHERE order_id = :oid"),
+                        {"oid": loser_oid},
+                    )
+                ).scalar_one()
+            )
+            assert loser_hist == 1
+
+            loser_acc_notifs = int(
+                (
+                    await conn.execute(
+                        text(
+                            "SELECT COUNT(*) FROM public.notifications "
+                            "WHERE order_id = :oid AND idempotency_key LIKE '%:ORDER_ACCEPTED:%'"
+                        ),
+                        {"oid": loser_oid},
+                    )
+                ).scalar_one()
+            )
+            assert loser_acc_notifs == 0
     finally:
         await app_engine.dispose()
         await verify_engine.dispose()
