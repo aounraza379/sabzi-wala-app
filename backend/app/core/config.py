@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     SUPABASE_SERVICE_ROLE_KEY: str | None = None
     ADMIN_WEB_URL: str
     TRUST_PROXY_HEADERS: bool = False
+    ENABLE_IN_PROCESS_WORKER: bool = False
+    WORKER_TIMER_POLL_SECONDS: float = 5.0
+    WORKER_TIMER_BATCH_SIZE: int = 50
+    WORKER_LOCKFILE_PATH: str | None = None
 
 
 @lru_cache(maxsize=1)

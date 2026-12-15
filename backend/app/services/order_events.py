@@ -228,6 +228,7 @@ async def emit_bilingual_notification(
                 :next_retry_at,
                 :created_at
             )
+            ON CONFLICT (idempotency_key) DO NOTHING
             """
         ),
         {
