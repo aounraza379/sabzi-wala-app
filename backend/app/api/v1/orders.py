@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, Header, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, require_roles
@@ -15,8 +15,10 @@ from app.schemas.orders import (
     CustomerOrderDetailResponse,
     CustomerOrderListResponse,
     CustomerStatusGroup,
+    OrderCancelRequest,
     OrderCreateRequest,
 )
+from app.services.orders.lifecycle import cancel_order_customer
 from app.services.orders.placement import place_order
 from app.services.orders.views import get_customer_order_detail, list_customer_orders
 
@@ -91,5 +93,26 @@ async def get_customer_order(
         session,
         order_id=order_id,
         customer_id=current_user.id,
+        now_utc=now_utc,
+    )
+
+
+@router.post("/{order_id}/cancel", response_model=CustomerOrderDetailResponse)
+@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+async def post_customer_order_cancel(
+    request: Request,
+    response: Response,
+    order_id: uuid.UUID,
+    payload: OrderCancelRequest | None = Body(default=None),
+    current_user: CurrentUser = Depends(require_roles("customer")),
+    session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
+) -> CustomerOrderDetailResponse:
+    """Customer free cancellation (Branch A) with atomic 1-to-1 stock restoration (`06` §8.3)."""
+    return await cancel_order_customer(
+        session,
+        order_id=order_id,
+        customer_id=current_user.id,
+        note=payload.note if payload is not None else None,
         now_utc=now_utc,
     )
