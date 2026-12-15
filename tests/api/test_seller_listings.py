@@ -898,6 +898,30 @@ async def test_soft_delete_and_acknowledge_global_version(
         assert Decimal(lst["stock_qty"]) == Decimal("8.000")
         assert lst["seller_is_available"] is True
 
+        # apply_default_unit=True when price_pkr overflows normalized_unit_price_pkr for new unit -> 422 (not 500)
+        r_high = await client.post(
+            "/api/v1/seller/listings",
+            headers=h1,
+            json={
+                "seller_category_id": str(cat1),
+                "global_product_id": str(gp_id),
+                "title_en": "High Price Bulk Tomato",
+                "title_ur": "مہنگا ٹماٹر",
+                "price_pkr": "60000000.00",
+                "unit_type": "kg",
+                "stock_mode": "TOGGLE",
+            },
+        )
+        assert r_high.status_code == 201, r_high.text
+        high_lid = r_high.json()["listing"]["id"]
+        r_overflow = await client.post(
+            f"/api/v1/seller/listings/{high_lid}/acknowledge-global-version",
+            headers=h1,
+            json={"apply_default_unit": True},
+        )
+        assert r_overflow.status_code == 422
+        assert r_overflow.json()["error"]["code"] == "VALIDATION_ERROR"
+
         # Cross-seller DELETE -> 403 RESOURCE_OWNERSHIP_DENIED
         r = await client.delete(f"/api/v1/seller/listings/{custom_lid}", headers=h2)
         assert r.status_code == 403

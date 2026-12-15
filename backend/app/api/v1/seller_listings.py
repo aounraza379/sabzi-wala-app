@@ -732,7 +732,7 @@ async def acknowledge_global_version(
         await session.execute(
             text(
                 """
-                SELECT sl.id, sl.seller_id, sl.global_product_id, sl.deleted_at,
+                SELECT sl.id, sl.seller_id, sl.global_product_id, sl.price_pkr, sl.deleted_at,
                        gp.current_version AS gp_current_version,
                        gp.canonical_name_en AS gp_name_en,
                        gp.canonical_name_ur AS gp_name_ur,
@@ -775,9 +775,17 @@ async def acknowledge_global_version(
         params["title_ur"] = existing["gp_name_ur"]
         applied_fields.append("title_ur")
     if opts.apply_default_unit:
+        gp_unit = str(existing["gp_default_unit_type"])
+        max_price = max_price_for_unit(gp_unit)
+        if Decimal(existing["price_pkr"]) > max_price:
+            raise AppError(
+                422,
+                "VALIDATION_ERROR",
+                f"price_pkr must be <= {max_price} for unit_type '{gp_unit}'.",
+            )
         set_parts.append("unit_type = :unit_type")
         set_parts.append("custom_unit_label = NULL")
-        params["unit_type"] = existing["gp_default_unit_type"]
+        params["unit_type"] = gp_unit
         applied_fields.append("unit_type")
     if opts.apply_reference_image:
         set_parts.append("image_path = :image_path")
