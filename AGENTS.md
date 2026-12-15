@@ -20,3 +20,8 @@
     - HIGH-RISK areas (checkout/idempotency, stock reserve/restore, stock_mode lock, timers/worker, COD handover, disputes, account deletion, admin permission rules, any migration or RLS change): Architect -> Builder -> Reviewer -> Auditor -> Full `pytest` pass -> Only when BOTH Reviewer (`PASS`) and Auditor (`APPROVED_TO_MERGE`) succeed, mark `READY TO MERGE`. Do not merge to `main` yourself unless explicitly asked.
 14. Low-risk tasks: decide small things yourself and note them in PROGRESS.md. Ask the user only when money, stock, or permission rules are unclear, a doc contradicts the database, or data would be deleted.
 15. Tests: run the full suite for the area you touched and show real output. Never mark a test passed unless you ran it. Do not add tests that sleep for real time; mock the clock.
+16. Fast milestone workflow & parallel tests (`pytest-xdist`):
+    - Keep `Architect` plans under 60 lines (file-by-file checklist only — no prose summaries of unchanged files).
+    - During Builder/Reviewer/Auditor fix iterations, ONLY run the current milestone's test file (`python -m pytest -n 4 tests/api/test_<milestone>.py`) plus `py_compile` / `cd backend; python -c "import app.main"`. Never run the full `tests/api tests/db` suite during intermediate fix loops.
+    - Run the full regression suite (`python -m pytest -n 4 tests/api tests/db`) ONLY ONCE at the final gate after both Reviewer (`PASS`) and Auditor (`APPROVED_TO_MERGE`, for HIGH-risk) succeed.
+    - Keep all new tests `-n 4`-safe: generate fresh `uuid.uuid4()` for users/entities/slugs, never reuse `PERSISTENCE_TEST_USER_ID` (`00000000-0000-4000-8000-000000000001`), and never commit mutations to shared singleton rows (`platform_settings`).

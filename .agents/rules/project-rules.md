@@ -38,12 +38,13 @@ Workflow rules (branching, review gates, PROGRESS.md) are in `AGENTS.md` (rules 
 8. Tests passing in a rolled-back session do not prove data was committed.
 
 ## Definition of done (run all; show real output)
-1. `python -m pytest -v` for the area touched, plus `tests/api` (and `tests/db` if any database behaviour or migration is involved).
+1. During Builder/Reviewer/Auditor fix loops: run ONLY the current milestone's test file (`python -m pytest -n 4 tests/api/test_<milestone>.py`) + `cd backend; python -c "import app.main"`. At the final gate (once, after Reviewer + Auditor pass): run `python -m pytest -n 4 tests/api tests/db`.
 2. `cd backend; python -c "import app.main"` succeeds.
-3. For any new write endpoint: at least one test that proves ownership denial (403) and one failure path.
+3. For any new write endpoint: at least one test that proves ownership denial (403) and one failure path. All new tests must be `-n 4`-safe (fresh `uuid.uuid4()` per test, no shared hardcoded IDs/emails/slugs).
 4. `git diff` shows no secrets, no unrelated files, no real-time sleeps in tests.
 5. `PROGRESS.md` updated (Last done / Next / Blockers / deviations).
 6. Commit on the task branch with files added by name; show the push command and one verify command.
 7. Self-validation gate (no external manual review):
-   - Normal milestones: Architect -> Builder -> Reviewer -> Full `pytest` pass -> Mark `READY TO MERGE`.
-   - HIGH-risk milestones: Architect -> Builder -> Reviewer -> Auditor -> Full `pytest` pass -> Only when BOTH Reviewer (`PASS`) and Auditor (`APPROVED_TO_MERGE`) succeed, mark `READY TO MERGE`.
+   - Keep `Architect` plans under 60 lines (file-by-file checklist only).
+   - Normal milestones: Architect -> Builder -> Reviewer -> Final `pytest -n 4` pass -> Mark `READY TO MERGE`.
+   - HIGH-risk milestones: Architect -> Builder -> Reviewer -> Auditor -> Final `pytest -n 4` pass -> Only when BOTH Reviewer (`PASS`) and Auditor (`APPROVED_TO_MERGE`) succeed, mark `READY TO MERGE`.
