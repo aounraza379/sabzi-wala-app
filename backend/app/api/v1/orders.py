@@ -22,9 +22,11 @@ from app.schemas.orders import (
     CustomerStatusGroup,
     OrderCancelRequest,
     OrderCreateRequest,
+    OrderUnavailableProposalRespondRequest,
 )
 from app.services.orders.lifecycle import cancel_order_customer, confirm_order_received
 from app.services.orders.placement import place_order
+from app.services.orders.unavailable import respond_unavailable_proposal
 from app.services.orders.views import get_customer_order_detail, list_customer_orders
 from app.services.storage import DISPUTE_EVIDENCE_BUCKET
 
@@ -150,5 +152,30 @@ async def post_customer_order_confirm_received(
         session,
         order_id=order_id,
         customer_id=current_user.id,
+        now_utc=now_utc,
+    )
+
+
+@router.post(
+    "/{order_id}/unavailable-proposal/respond",
+    response_model=CustomerOrderDetailResponse,
+)
+@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+async def post_customer_order_unavailable_proposal_respond(
+    request: Request,
+    response: Response,
+    order_id: uuid.UUID,
+    payload: OrderUnavailableProposalRespondRequest,
+    current_user: CurrentUser = Depends(require_roles("customer")),
+    session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
+) -> CustomerOrderDetailResponse:
+    """Customer approves or rejects an active OP-05 unavailable-item proposal (`06` §8.2)."""
+    return await respond_unavailable_proposal(
+        session,
+        order_id=order_id,
+        customer_id=current_user.id,
+        decision=payload.decision,
+        note=payload.note,
         now_utc=now_utc,
     )
