@@ -564,7 +564,9 @@ async def test_pickup_lifecycle_and_reject_happy_paths(
         assert rej["cancellation_reason_code"] is None
         assert rej["cancellation_note"] == "Shop closing early today"
         assert rej["stock_movements"] == []
-        assert rej["status_history"][-1]["note"] == "Shop closing early today"
+        rej_history = [h for h in rej["status_history"] if h["to_order_status"] == "REJECTED"]
+        assert len(rej_history) == 1
+        assert rej_history[0]["note"] == "Shop closing early today"
 
         # Idempotent replay of reject
         limiter.reset()
