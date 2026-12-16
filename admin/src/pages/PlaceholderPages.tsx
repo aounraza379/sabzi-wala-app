@@ -1,30 +1,5 @@
 import { useAuth } from "../auth/AuthContext";
 
-interface SectionPlaceholderProps {
-  title: string;
-  description: string;
-  milestone: string;
-}
-
-function SectionPlaceholder({ title, description, milestone }: SectionPlaceholderProps) {
-  return (
-    <section>
-      <div className="page-header">
-        <h1 className="page-title">{title}</h1>
-        <p className="page-description">{description}</p>
-      </div>
-
-      <div className="card">
-        <p style={{ margin: "0 0 8px", fontWeight: 600 }}>Module scaffold ready</p>
-        <p style={{ margin: 0, color: "var(--sw-text-muted)", lineHeight: 1.5 }}>
-          This view will be wired to the live backend admin endpoints in{" "}
-          <strong>{milestone}</strong>.
-        </p>
-      </div>
-    </section>
-  );
-}
-
 export function DashboardOverviewPage() {
   const { me, isSuperAdmin } = useAuth();
 
@@ -64,45 +39,5 @@ export function DashboardOverviewPage() {
         )}
       </div>
     </section>
-  );
-}
-
-export function AdminUsersPage() {
-  return (
-    <SectionPlaceholder
-      title="Admin Users"
-      description="Grant or revoke Operational Admin roles and manage admin access across accounts."
-      milestone="Milestone M15"
-    />
-  );
-}
-
-export function PlatformSettingsPage() {
-  return (
-    <SectionPlaceholder
-      title="Platform Settings"
-      description="Configure global SLA timers, strike thresholds, and marketplace operational defaults."
-      milestone="Milestone M15"
-    />
-  );
-}
-
-export function TaxonomyPage() {
-  return (
-    <SectionPlaceholder
-      title="Cities / Areas / Categories"
-      description="Manage supported cities, delivery areas, and produce categories."
-      milestone="Milestone M15"
-    />
-  );
-}
-
-export function AuditLogsPage() {
-  return (
-    <SectionPlaceholder
-      title="Audit Logs"
-      description="Inspect immutable administrative audit trails and security events."
-      milestone="Milestone M15"
-    />
   );
 }

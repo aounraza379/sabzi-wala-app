@@ -2,6 +2,8 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireAdmin, RequireSuperAdmin } from "./auth/RequireAdmin";
 import { AdminLayout } from "./components/AdminLayout";
+import { AdminUsersPage } from "./pages/AdminUsersPage";
+import { AuditLogsPage } from "./pages/AuditLogsPage";
 import { CodDiscrepanciesPage } from "./pages/CodDiscrepanciesPage";
 import { ComplaintsPage } from "./pages/ComplaintsPage";
 import { EscalationsPage } from "./pages/EscalationsPage";
@@ -9,14 +11,10 @@ import { FailedHandoversPage } from "./pages/FailedHandoversPage";
 import { GlobalLibraryPage } from "./pages/GlobalLibraryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModerationPage } from "./pages/ModerationPage";
+import { DashboardOverviewPage } from "./pages/PlaceholderPages";
+import { PlatformSettingsPage } from "./pages/PlatformSettingsPage";
 import { SellerVerificationPage } from "./pages/SellerVerificationPage";
-import {
-  AdminUsersPage,
-  AuditLogsPage,
-  DashboardOverviewPage,
-  PlatformSettingsPage,
-  TaxonomyPage,
-} from "./pages/PlaceholderPages";
+import { TaxonomyPage } from "./pages/TaxonomyPage";
 
 export function AppRoutes() {
   return (

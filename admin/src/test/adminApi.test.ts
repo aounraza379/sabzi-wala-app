@@ -2,10 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "../lib/api";
 import {
   clampLimit,
+  createAccountModeration,
+  createAdminUser,
+  createArea,
+  createCity,
+  createMarketplaceCategory,
   decideSuggestion,
   decideVerification,
+  getPlatformSettings,
   getVerificationRequest,
   listAdminComplaints,
+  listAdminUsers,
+  listAuditLogs,
+  listCities,
+  listCityAreas,
   listCodDiscrepancies,
   listGlobalSuggestions,
   listOrderEscalations,
@@ -16,6 +26,11 @@ import {
   resolveCodDiscrepancy,
   resolveComplaint,
   resolvePrepCancel,
+  revokeAdminUser,
+  updateArea,
+  updateCity,
+  updateMarketplaceCategory,
+  updatePlatformSettings,
   verifyFailedHandover,
 } from "../lib/adminApi";
 
@@ -206,6 +221,75 @@ describe("adminApi", () => {
         `${BASE}/api/v1/admin/failed-handovers/fh%2F1/verify`,
         "POST",
         { verdict: "VERIFIED_CUSTOMER_CAUSED", notes: "no answer" },
+      ],
+    ]);
+  });
+
+  it("M15 governance endpoints hit expected paths, methods, and clamped limits", async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse({}));
+    const opts = { baseUrl: BASE, fetchImpl: fetchImpl as unknown as typeof fetch };
+
+    await createAccountModeration(
+      "t",
+      {
+        body: {
+          target_user_id: "u1",
+          trigger_source: "MANUAL",
+          action_type: "FORMAL_WARNING",
+          reason: "late",
+        },
+      },
+      opts,
+    );
+    await listAdminUsers("t", { includeRevoked: true, limit: 100, offset: 30 }, opts);
+    await createAdminUser("t", { body: { email: "a@b.pk", password: "password123", full_name: "A" } }, opts);
+    await revokeAdminUser("t", { userId: "u/1" }, opts);
+    await getPlatformSettings("t", opts);
+    await updatePlatformSettings("t", { body: { default_commission_rate_bps: 300 } }, opts);
+    await listCities("t", opts);
+    await createCity(
+      "t",
+      { body: { slug: "lahore", name_en: "Lahore", name_ur: "لاہور", center_lat: 31.5, center_lng: 74.3 } },
+      opts,
+    );
+    await updateCity("t", { cityId: "c/1", body: { is_active: true } }, opts);
+    await listCityAreas({ cityId: "c/1" }, "t", opts);
+    await createArea(
+      "t",
+      { body: { city_id: "c1", name_en: "Gulberg", name_ur: "گلبرگ", centroid_lat: 31.5, centroid_lng: 74.3 } },
+      opts,
+    );
+    await updateArea("t", { areaId: "a/1", body: { is_active: false } }, opts);
+    await createMarketplaceCategory(
+      "t",
+      { body: { slug: "greens", name_en: "Greens", name_ur: "سبزیاں" } },
+      opts,
+    );
+    await updateMarketplaceCategory("t", { categoryId: "cat/1", body: { display_order: 2 } }, opts);
+    await listAuditLogs(
+      "t",
+      { actionType: "CITY_CREATED", targetEntityType: "cities", adminUserId: "u1", limit: 99 },
+      opts,
+    );
+
+    expect(fetchImpl.mock.calls.map((c) => [c[0], c[1].method])).toEqual([
+      [`${BASE}/api/v1/admin/moderation/actions`, "POST"],
+      [`${BASE}/api/v1/admin/users?include_revoked=true&limit=30&offset=30`, "GET"],
+      [`${BASE}/api/v1/admin/users`, "POST"],
+      [`${BASE}/api/v1/admin/users/u%2F1`, "DELETE"],
+      [`${BASE}/api/v1/admin/platform-settings`, "GET"],
+      [`${BASE}/api/v1/admin/platform-settings`, "PATCH"],
+      [`${BASE}/api/v1/cities`, "GET"],
+      [`${BASE}/api/v1/admin/cities`, "POST"],
+      [`${BASE}/api/v1/admin/cities/c%2F1`, "PATCH"],
+      [`${BASE}/api/v1/cities/c%2F1/areas`, "GET"],
+      [`${BASE}/api/v1/admin/areas`, "POST"],
+      [`${BASE}/api/v1/admin/areas/a%2F1`, "PATCH"],
+      [`${BASE}/api/v1/admin/marketplace-categories`, "POST"],
+      [`${BASE}/api/v1/admin/marketplace-categories/cat%2F1`, "PATCH"],
+      [
+        `${BASE}/api/v1/admin/audit-logs?action_type=CITY_CREATED&target_entity_type=cities&admin_user_id=u1&limit=30`,
+        "GET",
       ],
     ]);
   });

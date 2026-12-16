@@ -399,3 +399,282 @@ export interface FailedHandoverVerifyResult {
   verified_at: string;
   audit_log_id: string;
 }
+
+// ---- M15: Account Moderation ------------------------------------------------
+
+export type ModerationTriggerSource =
+  | "OP09_3_FAILED_HANDOVERS"
+  | "COMPLAINT_VERDICT"
+  | "COD_DISCREPANCY"
+  | "SELLER_VERIFICATION"
+  | "LISTING_MODERATION"
+  | "MANUAL";
+
+export const MODERATION_TRIGGER_SOURCES: ModerationTriggerSource[] = [
+  "MANUAL",
+  "OP09_3_FAILED_HANDOVERS",
+  "COMPLAINT_VERDICT",
+  "COD_DISCREPANCY",
+  "SELLER_VERIFICATION",
+  "LISTING_MODERATION",
+];
+
+export type ModerationActionType =
+  | "DISMISSED_NO_ACTION"
+  | "FORMAL_WARNING"
+  | "TEMP_CUSTOMER_RESTRICTION"
+  | "TEMP_SELLER_HOLD"
+  | "INDEFINITE_SUSPENSION"
+  | "PERMANENT_BAN"
+  | "REINSTATED";
+
+export const OPERATIONAL_ADMIN_MODERATION_ACTIONS: ModerationActionType[] = [
+  "DISMISSED_NO_ACTION",
+  "FORMAL_WARNING",
+  "TEMP_CUSTOMER_RESTRICTION",
+  "TEMP_SELLER_HOLD",
+  "REINSTATED",
+];
+
+export const SUPER_ADMIN_ONLY_MODERATION_ACTIONS: ModerationActionType[] = [
+  "INDEFINITE_SUSPENSION",
+  "PERMANENT_BAN",
+];
+
+export const ALL_MODERATION_ACTIONS: ModerationActionType[] = [
+  ...OPERATIONAL_ADMIN_MODERATION_ACTIONS,
+  ...SUPER_ADMIN_ONLY_MODERATION_ACTIONS,
+];
+
+export interface AccountModerationBody {
+  target_user_id: string;
+  target_seller_id?: string | null;
+  trigger_source: ModerationTriggerSource;
+  action_type: ModerationActionType;
+  duration_days?: number | null;
+  reason: string;
+}
+
+export interface AccountModerationResult {
+  id: string;
+  target_user_id: string;
+  target_seller_id: string | null;
+  trigger_source: string;
+  action_type: string;
+  duration_days: number | null;
+  expires_at: string | null;
+  is_active: boolean;
+  reason: string;
+  acted_by: string;
+  acted_by_role: string;
+  created_at: string;
+  audit_log_id: string;
+}
+
+// ---- M15: Admin Users (super_admin ONLY) ------------------------------------
+
+export interface AdminUserItem {
+  user_id: string;
+  email: string | null;
+  full_name: string | null;
+  role: string;
+  is_active: boolean;
+  granted_by: string | null;
+  created_at: string;
+  revoked_at: string | null;
+  revoked_by: string | null;
+}
+
+export interface AdminUserCreateBody {
+  email: string;
+  password: string;
+  full_name: string;
+}
+
+export interface AdminUserCreateResult {
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: string;
+  created_at: string;
+  audit_log_id: string;
+}
+
+export interface AdminUserRevokeResult {
+  user_id: string;
+  role: string;
+  revoked_at: string;
+  revoked_by: string;
+  audit_log_id: string;
+}
+
+// ---- M15: Platform Settings (super_admin ONLY) ------------------------------
+
+export interface PlatformSettings {
+  singleton_key: string;
+  gps_snap_threshold_km: string;
+  pickup_default_radius_km: string;
+  pickup_city_cap_km: string;
+  weight_distance: string;
+  weight_rating: string;
+  weight_reliability: string;
+  rating_prior: string;
+  rating_smoothing_m: number;
+  reliability_prior: string;
+  reliability_smoothing_m: number;
+  default_commission_rate_bps: number;
+  default_platform_fee_pkr: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface PlatformSettingsUpdateBody {
+  gps_snap_threshold_km?: string;
+  pickup_default_radius_km?: string;
+  pickup_city_cap_km?: string;
+  weight_distance?: string;
+  weight_rating?: string;
+  weight_reliability?: string;
+  rating_prior?: string;
+  rating_smoothing_m?: number;
+  reliability_prior?: string;
+  reliability_smoothing_m?: number;
+  default_commission_rate_bps?: number;
+  default_platform_fee_pkr?: string;
+  reason?: string;
+}
+
+// ---- M15: Taxonomy (Cities, Areas, Marketplace Categories) ------------------
+
+export interface CityItem {
+  id: string;
+  slug: string;
+  name_en: string;
+  name_ur: string;
+  timezone: string;
+  center_lat: number;
+  center_lng: number;
+}
+
+export interface CitiesResponse {
+  items: CityItem[];
+}
+
+export interface AdminCityCreateBody {
+  slug: string;
+  name_en: string;
+  name_ur: string;
+  timezone?: string;
+  center_lat: number;
+  center_lng: number;
+  is_active?: boolean;
+}
+
+export interface AdminCityUpdateBody {
+  name_en?: string;
+  name_ur?: string;
+  timezone?: string;
+  center_lat?: number;
+  center_lng?: number;
+  is_active?: boolean;
+}
+
+export interface AdminCityResult {
+  id: string;
+  slug: string;
+  name_en: string;
+  name_ur: string;
+  timezone: string;
+  center_lat: number;
+  center_lng: number;
+  is_active: boolean;
+  created_at: string;
+  audit_log_id: string;
+}
+
+export interface AreaItem {
+  id: string;
+  city_id: string;
+  name_en: string;
+  name_ur: string;
+  centroid_lat: number;
+  centroid_lng: number;
+}
+
+export interface AreasResponse {
+  city_id: string;
+  items: AreaItem[];
+}
+
+export interface AdminAreaCreateBody {
+  city_id: string;
+  name_en: string;
+  name_ur: string;
+  centroid_lat: number;
+  centroid_lng: number;
+  is_active?: boolean;
+}
+
+export interface AdminAreaUpdateBody {
+  name_en?: string;
+  name_ur?: string;
+  centroid_lat?: number;
+  centroid_lng?: number;
+  is_active?: boolean;
+}
+
+export interface AdminAreaResult {
+  id: string;
+  city_id: string;
+  name_en: string;
+  name_ur: string;
+  centroid_lat: number;
+  centroid_lng: number;
+  is_active: boolean;
+  created_at: string;
+  audit_log_id: string;
+}
+
+export interface AdminMarketplaceCategoryCreateBody {
+  parent_id?: string | null;
+  slug: string;
+  name_en: string;
+  name_ur: string;
+  display_order?: number;
+  is_active?: boolean;
+}
+
+export interface AdminMarketplaceCategoryUpdateBody {
+  parent_id?: string | null;
+  name_en?: string;
+  name_ur?: string;
+  display_order?: number;
+  is_active?: boolean;
+}
+
+export interface AdminMarketplaceCategoryResult {
+  id: string;
+  parent_id: string | null;
+  slug: string;
+  name_en: string;
+  name_ur: string;
+  display_order: number;
+  is_active: boolean;
+  created_at: string;
+  audit_log_id: string;
+}
+
+// ---- M15: Audit Logs (super_admin ONLY) -------------------------------------
+
+export interface AdminAuditLogItem {
+  id: string;
+  admin_user_id: string;
+  admin_role: string;
+  action_type: string;
+  target_entity_type: string;
+  target_entity_id: string | null;
+  before_json: Record<string, unknown> | null;
+  after_json: Record<string, unknown> | null;
+  reason: string | null;
+  created_at: string;
+}

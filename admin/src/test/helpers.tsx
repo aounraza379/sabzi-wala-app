@@ -20,8 +20,11 @@ export function makeAuthValue(overrides: Partial<AuthContextValue> = {}): AuthCo
   };
 }
 
-export function renderWithAuth(ui: ReactElement) {
-  return render(<AuthProvider value={makeAuthValue()}>{ui}</AuthProvider>);
+export function renderWithAuth(
+  ui: ReactElement,
+  overrides: Partial<AuthContextValue> = {},
+) {
+  return render(<AuthProvider value={makeAuthValue(overrides)}>{ui}</AuthProvider>);
 }
 
 export function jsonResponse(body: unknown, status = 200): Response {

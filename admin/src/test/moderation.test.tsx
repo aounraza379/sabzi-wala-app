@@ -112,4 +112,70 @@ describe("ModerationPage", () => {
     await userEvent.click(review.getByRole("button", { name: /apply review moderation/i }));
     expect(await review.findByText("FORBIDDEN_ROLE")).toBeInTheDocument();
   });
+
+  it("account moderation hides super_admin actions for operational_admin and shows them for super_admin", async () => {
+    const { unmount } = renderWithAuth(<ModerationPage />, { isSuperAdmin: false });
+    const opsSelect = screen.getByLabelText("Moderation action");
+    expect(within(opsSelect).queryByRole("option", { name: "PERMANENT_BAN" })).not.toBeInTheDocument();
+    expect(
+      within(opsSelect).queryByRole("option", { name: "INDEFINITE_SUSPENSION" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(opsSelect).getByRole("option", { name: "TEMP_CUSTOMER_RESTRICTION" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderWithAuth(<ModerationPage />, { isSuperAdmin: true });
+    const superSelect = screen.getByLabelText("Moderation action");
+    expect(within(superSelect).getByRole("option", { name: "PERMANENT_BAN" })).toBeInTheDocument();
+    expect(
+      within(superSelect).getByRole("option", { name: "INDEFINITE_SUSPENSION" }),
+    ).toBeInTheDocument();
+  });
+
+  it("submits account moderation action to /api/v1/admin/moderation/actions", async () => {
+    const calls = stubFetch(() =>
+      jsonResponse({
+        id: "33333333-3333-4333-8333-333333333333",
+        target_user_id: LISTING_ID,
+        target_seller_id: null,
+        trigger_source: "OP09_3_FAILED_HANDOVERS",
+        action_type: "TEMP_CUSTOMER_RESTRICTION",
+        duration_days: 7,
+        expires_at: "2026-12-09T00:00:00Z",
+        is_active: true,
+        reason: "3 failed handovers",
+        acted_by: "m",
+        acted_by_role: "operational_admin",
+        created_at: "2026-12-02T00:00:00Z",
+        audit_log_id: AUDIT,
+      }),
+    );
+
+    renderWithAuth(<ModerationPage />, { isSuperAdmin: false });
+    const acct = within(
+      screen.getByRole("heading", { name: "Account moderation" }).closest(".card") as HTMLElement,
+    );
+    await userEvent.type(acct.getByLabelText("Target User ID"), LISTING_ID);
+    await userEvent.selectOptions(acct.getByLabelText("Trigger source"), "OP09_3_FAILED_HANDOVERS");
+    await userEvent.selectOptions(
+      acct.getByLabelText("Moderation action"),
+      "TEMP_CUSTOMER_RESTRICTION",
+    );
+    await userEvent.type(acct.getByLabelText("Duration (days)"), "7");
+    await userEvent.type(acct.getByLabelText(/reason/i), "3 failed handovers");
+    await userEvent.click(acct.getByRole("button", { name: /apply account moderation/i }));
+
+    expect(await acct.findByText(new RegExp(AUDIT))).toBeInTheDocument();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe("POST");
+    expect(calls[0].url).toContain("/api/v1/admin/moderation/actions");
+    expect(calls[0].body).toEqual({
+      target_user_id: LISTING_ID,
+      trigger_source: "OP09_3_FAILED_HANDOVERS",
+      action_type: "TEMP_CUSTOMER_RESTRICTION",
+      duration_days: 7,
+      reason: "3 failed handovers",
+    });
+  });
 });
