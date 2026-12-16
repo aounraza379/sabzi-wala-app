@@ -53,6 +53,19 @@ def build_notification_idempotency_key(
     return f"order:{order_id}:{event_type}:{event_seq}:user:{user_id}:{target_role}"
 
 
+def build_entity_notification_idempotency_key(
+    *,
+    entity_type: str,
+    entity_id: uuid.UUID,
+    event_type: str,
+    event_seq: int,
+    user_id: uuid.UUID,
+    target_role: str,
+) -> str:
+    """Canonical idempotency key for non-order notifications (`order_id IS NULL`)."""
+    return f"entity:{entity_type}:{entity_id}:{event_type}:{event_seq}:user:{user_id}:{target_role}"
+
+
 async def record_status_transition(
     session: AsyncSession,
     *,
@@ -194,6 +207,130 @@ async def emit_bilingual_notification(
 
     payload: dict[str, Any] = {
         "order_id": str(order_id),
+        "event_type": spec.event_type,
+        "event_seq": spec.event_seq,
+        "title_en": spec.title_en,
+        "title_ur": spec.title_ur,
+        "body_en": spec.body_en,
+        "body_ur": spec.body_ur,
+        "deep_link_route": spec.deep_link_route,
+    }
+    if spec.extra_payload:
+        payload.update(spec.extra_payload)
+
+    await session.execute(
+        text(
+            """
+            INSERT INTO public.notification_outbox (
+                notification_id,
+                idempotency_key,
+                target_user_id,
+                target_role,
+                payload_json,
+                status,
+                next_retry_at,
+                created_at
+            )
+            VALUES (
+                :notification_id,
+                :idempotency_key,
+                :target_user_id,
+                :target_role,
+                CAST(:payload_json AS jsonb),
+                'PENDING',
+                :next_retry_at,
+                :created_at
+            )
+            ON CONFLICT (idempotency_key) DO NOTHING
+            """
+        ),
+        {
+            "notification_id": notification_id,
+            "idempotency_key": idem_key,
+            "target_user_id": spec.user_id,
+            "target_role": spec.target_role,
+            "payload_json": json.dumps(payload),
+            "next_retry_at": ts,
+            "created_at": ts,
+        },
+    )
+    return notification_id
+
+
+async def emit_entity_notification(
+    session: AsyncSession,
+    *,
+    entity_type: str,
+    entity_id: uuid.UUID,
+    spec: NotificationSpec,
+    order_id: uuid.UUID | None = None,
+    now_utc: datetime | None = None,
+) -> uuid.UUID | None:
+    """Idempotently insert a non-order (or entity-scoped) `notifications` + `notification_outbox` pair."""
+    ts = now_utc or datetime.now(timezone.utc)
+    idem_key = build_entity_notification_idempotency_key(
+        entity_type=entity_type,
+        entity_id=entity_id,
+        event_type=spec.event_type,
+        event_seq=spec.event_seq,
+        user_id=spec.user_id,
+        target_role=spec.target_role,
+    )
+
+    notification_id = (
+        await session.execute(
+            text(
+                """
+                INSERT INTO public.notifications (
+                    user_id,
+                    target_role,
+                    order_id,
+                    idempotency_key,
+                    title_en,
+                    title_ur,
+                    body_en,
+                    body_ur,
+                    deep_link_route,
+                    created_at
+                )
+                VALUES (
+                    :user_id,
+                    :target_role,
+                    :order_id,
+                    :idempotency_key,
+                    :title_en,
+                    :title_ur,
+                    :body_en,
+                    :body_ur,
+                    :deep_link_route,
+                    :created_at
+                )
+                ON CONFLICT (idempotency_key) DO NOTHING
+                RETURNING id
+                """
+            ),
+            {
+                "user_id": spec.user_id,
+                "target_role": spec.target_role,
+                "order_id": order_id,
+                "idempotency_key": idem_key,
+                "title_en": spec.title_en,
+                "title_ur": spec.title_ur,
+                "body_en": spec.body_en,
+                "body_ur": spec.body_ur,
+                "deep_link_route": spec.deep_link_route,
+                "created_at": ts,
+            },
+        )
+    ).scalar_one_or_none()
+
+    if notification_id is None:
+        return None
+
+    payload: dict[str, Any] = {
+        "entity_type": entity_type,
+        "entity_id": str(entity_id),
+        "order_id": str(order_id) if order_id is not None else None,
         "event_type": spec.event_type,
         "event_seq": spec.event_seq,
         "title_en": spec.title_en,

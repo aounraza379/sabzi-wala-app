@@ -16,6 +16,7 @@ from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.security import JWKSClient, VerifiedJWT, verify_supabase_jwt
 from app.services.storage import create_signed_download_url
+from app.services.supabase_auth_admin import AuthAdminClient, SupabaseAuthAdminClient
 
 DownloadUrlSigner = Callable[[str, str], Awaitable[str | None]]
 
@@ -216,3 +217,8 @@ def get_download_url_signer() -> DownloadUrlSigner:
         return await create_signed_download_url(bucket=bucket, storage_path=storage_path)
 
     return _signer
+
+
+def get_auth_admin_client(settings: Settings = Depends(get_settings)) -> AuthAdminClient:
+    """Injectable Supabase Auth Admin client (override in tests to avoid live Auth calls)."""
+    return SupabaseAuthAdminClient(settings=settings)
