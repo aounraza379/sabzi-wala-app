@@ -2,6 +2,10 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireAdmin, RequireSuperAdmin } from "./auth/RequireAdmin";
 import { AdminLayout } from "./components/AdminLayout";
+import { CodDiscrepanciesPage } from "./pages/CodDiscrepanciesPage";
+import { ComplaintsPage } from "./pages/ComplaintsPage";
+import { EscalationsPage } from "./pages/EscalationsPage";
+import { FailedHandoversPage } from "./pages/FailedHandoversPage";
 import { GlobalLibraryPage } from "./pages/GlobalLibraryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModerationPage } from "./pages/ModerationPage";
@@ -9,11 +13,7 @@ import { SellerVerificationPage } from "./pages/SellerVerificationPage";
 import {
   AdminUsersPage,
   AuditLogsPage,
-  CodDiscrepanciesPage,
-  ComplaintsPage,
   DashboardOverviewPage,
-  EscalationsPage,
-  FailedHandoversPage,
   PlatformSettingsPage,
   TaxonomyPage,
 } from "./pages/PlaceholderPages";

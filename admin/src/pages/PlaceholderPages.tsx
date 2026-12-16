@@ -67,46 +67,6 @@ export function DashboardOverviewPage() {
   );
 }
 
-export function EscalationsPage() {
-  return (
-    <SectionPlaceholder
-      title="Prep-Cancel Escalations"
-      description="Inspect and resolve seller-initiated preparing-stage cancellation escalations."
-      milestone="Milestone M14"
-    />
-  );
-}
-
-export function ComplaintsPage() {
-  return (
-    <SectionPlaceholder
-      title="Complaints"
-      description="Review customer order complaints, inspect evidence, and record admin resolution outcomes."
-      milestone="Milestone M14"
-    />
-  );
-}
-
-export function CodDiscrepanciesPage() {
-  return (
-    <SectionPlaceholder
-      title="COD Discrepancies"
-      description="Investigate cash-on-delivery amount discrepancies between customer and seller confirmations."
-      milestone="Milestone M14"
-    />
-  );
-}
-
-export function FailedHandoversPage() {
-  return (
-    <SectionPlaceholder
-      title="Failed Handovers"
-      description="Review orders that failed delivery handover and apply strike or closure decisions."
-      milestone="Milestone M14"
-    />
-  );
-}
-
 export function AdminUsersPage() {
   return (
     <SectionPlaceholder

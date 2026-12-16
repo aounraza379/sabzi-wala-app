@@ -249,8 +249,22 @@ describe("Admin auth gating - M13 additions", () => {
   it.each([
     ["/escalations", "Prep-Cancel Escalations"],
     ["/complaints", "Complaints"],
-  ])("%s is still a placeholder for a later milestone", async (path, title) => {
+    ["/cod-discrepancies", "COD Discrepancies"],
+    ["/failed-handovers", "Failed Handovers"],
+  ])("operational_admin can reach live M14 route %s", async (path, title) => {
     const fetchMe = vi.fn().mockResolvedValue(makeMe({ roles: ["operational_admin"] }));
+
+    renderAppAt(path, { session: makeSession(), fetchMeImpl: fetchMe });
+
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    expect(screen.queryByText(/will be wired to the live backend admin endpoints/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["/admin-users", "Admin Users"],
+    ["/platform-settings", "Platform Settings"],
+  ])("%s is still a placeholder for a later milestone", async (path, title) => {
+    const fetchMe = vi.fn().mockResolvedValue(makeMe({ roles: ["super_admin"] }));
 
     renderAppAt(path, { session: makeSession(), fetchMeImpl: fetchMe });
 
