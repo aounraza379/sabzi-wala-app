@@ -185,11 +185,18 @@ function RuntimeAuthProvider({
   const [meError, setMeError] = useState<unknown>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const requestSeqRef = useRef(0);
+  /** Access token for which `session_login=true` was already sent (dedupes signIn + SIGNED_IN event). */
+  const loginLoggedTokenRef = useRef<string | null>(null);
 
   const client = supabaseClient !== undefined ? supabaseClient : getOptionalSupabaseClient();
 
   const loadMeForSession = useCallback(
     async (activeSession: Session | null, sessionLogin = false) => {
+      if (sessionLogin && activeSession) {
+        if (loginLoggedTokenRef.current === activeSession.access_token) return;
+        loginLoggedTokenRef.current = activeSession.access_token;
+      }
+
       const seq = ++requestSeqRef.current;
 
       if (!activeSession) {
@@ -207,6 +214,7 @@ function RuntimeAuthProvider({
         setMeError(null);
       } catch (err) {
         if (requestSeqRef.current !== seq) return;
+        if (sessionLogin) loginLoggedTokenRef.current = null;
         setMe(null);
         setMeError(err);
       } finally {
@@ -249,6 +257,7 @@ function RuntimeAuthProvider({
       setSession(nextSession);
       if (!nextSession) {
         requestSeqRef.current += 1;
+        loginLoggedTokenRef.current = null;
         setMe(null);
         setMeError(null);
         setLoading(false);
@@ -283,6 +292,7 @@ function RuntimeAuthProvider({
 
   const signOut = useCallback(async () => {
     requestSeqRef.current += 1;
+    loginLoggedTokenRef.current = null;
     if (client) {
       await client.auth.signOut();
     }

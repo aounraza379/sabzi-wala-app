@@ -67,26 +67,6 @@ export function DashboardOverviewPage() {
   );
 }
 
-export function SellerVerificationPage() {
-  return (
-    <SectionPlaceholder
-      title="Seller Verification"
-      description="Review seller verification submissions, inspect CNIC and shop documents, and approve or reject applications."
-      milestone="Milestone M13"
-    />
-  );
-}
-
-export function GlobalLibraryPage() {
-  return (
-    <SectionPlaceholder
-      title="Global Library"
-      description="Create, update, and manage canonical global produce catalog items and imagery."
-      milestone="Milestone M13"
-    />
-  );
-}
-
 export function EscalationsPage() {
   return (
     <SectionPlaceholder
