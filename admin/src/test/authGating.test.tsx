@@ -218,3 +218,43 @@ describe("Admin auth & role gating", () => {
     expect(screen.getByRole("button", { name: /sign out/i })).toBeInTheDocument();
   });
 });
+
+describe("Admin auth gating - M13 additions", () => {
+  it("denies access for is_restricted: true even for super_admin", async () => {
+    const fetchMe = vi.fn().mockResolvedValue(
+      makeMe({ roles: ["super_admin"], is_restricted: true }),
+    );
+
+    renderAppAt("/", { session: makeSession(), fetchMeImpl: fetchMe });
+
+    expect(await screen.findByRole("heading", { name: /access denied/i })).toBeInTheDocument();
+    expect(screen.getByText(/restricted/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /sign out/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("operational_admin sees the moderation nav link, reaches /moderation, and sees no super-admin items", async () => {
+    const fetchMe = vi.fn().mockResolvedValue(makeMe({ roles: ["operational_admin"] }));
+
+    renderAppAt("/moderation", { session: makeSession(), fetchMeImpl: fetchMe });
+
+    expect(
+      await screen.findByRole("heading", { name: "Listing & Review Moderation" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Listing & Review Moderation" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Admin Users" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Platform Settings" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["/escalations", "Prep-Cancel Escalations"],
+    ["/complaints", "Complaints"],
+  ])("%s is still a placeholder for a later milestone", async (path, title) => {
+    const fetchMe = vi.fn().mockResolvedValue(makeMe({ roles: ["operational_admin"] }));
+
+    renderAppAt(path, { session: makeSession(), fetchMeImpl: fetchMe });
+
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    expect(screen.getByText(/will be wired to the live backend admin endpoints/i)).toBeInTheDocument();
+  });
+});

@@ -2,7 +2,10 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireAdmin, RequireSuperAdmin } from "./auth/RequireAdmin";
 import { AdminLayout } from "./components/AdminLayout";
+import { GlobalLibraryPage } from "./pages/GlobalLibraryPage";
 import { LoginPage } from "./pages/LoginPage";
+import { ModerationPage } from "./pages/ModerationPage";
+import { SellerVerificationPage } from "./pages/SellerVerificationPage";
 import {
   AdminUsersPage,
   AuditLogsPage,
@@ -11,9 +14,7 @@ import {
   DashboardOverviewPage,
   EscalationsPage,
   FailedHandoversPage,
-  GlobalLibraryPage,
   PlatformSettingsPage,
-  SellerVerificationPage,
   TaxonomyPage,
 } from "./pages/PlaceholderPages";
 
@@ -27,6 +28,7 @@ export function AppRoutes() {
           <Route index element={<DashboardOverviewPage />} />
           <Route path="/verifications" element={<SellerVerificationPage />} />
           <Route path="/global-library" element={<GlobalLibraryPage />} />
+          <Route path="/moderation" element={<ModerationPage />} />
           <Route path="/escalations" element={<EscalationsPage />} />
           <Route path="/complaints" element={<ComplaintsPage />} />
           <Route path="/cod-discrepancies" element={<CodDiscrepanciesPage />} />

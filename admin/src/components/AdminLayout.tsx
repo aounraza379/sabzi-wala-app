@@ -12,6 +12,7 @@ const SHARED_NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/verifications", label: "Seller Verification" },
   { to: "/global-library", label: "Global Library" },
+  { to: "/moderation", label: "Listing & Review Moderation" },
   { to: "/escalations", label: "Prep-Cancel Escalations" },
   { to: "/complaints", label: "Complaints" },
   { to: "/cod-discrepancies", label: "COD Discrepancies" },
