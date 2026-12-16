@@ -30,7 +30,14 @@ class Settings(BaseSettings):
     ENABLE_IN_PROCESS_WORKER: bool = False
     WORKER_TIMER_POLL_SECONDS: float = 5.0
     WORKER_TIMER_BATCH_SIZE: int = 50
+    WORKER_OUTBOX_POLL_SECONDS: float = 2.0
+    WORKER_OUTBOX_BATCH_SIZE: int = 50
+    WORKER_MONITOR_POLL_SECONDS: float = 60.0
+    WORKER_RECONCILE_POLL_SECONDS: float = 60.0
+    WORKER_RECONCILE_BATCH_SIZE: int = 50
     WORKER_LOCKFILE_PATH: str | None = None
+    FCM_PROJECT_ID: str | None = None
+    GOOGLE_APPLICATION_CREDENTIALS: str | None = None
 
 
 @lru_cache(maxsize=1)
