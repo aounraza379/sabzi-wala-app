@@ -5,10 +5,18 @@ import {
   decideSuggestion,
   decideVerification,
   getVerificationRequest,
+  listAdminComplaints,
+  listCodDiscrepancies,
   listGlobalSuggestions,
+  listOrderEscalations,
+  listPendingFailedHandovers,
   listVerificationQueue,
   moderateListing,
   moderateReview,
+  resolveCodDiscrepancy,
+  resolveComplaint,
+  resolvePrepCancel,
+  verifyFailedHandover,
 } from "../lib/adminApi";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -126,5 +134,79 @@ describe("adminApi", () => {
     await expect(
       listVerificationQueue("t", {}, { baseUrl: BASE, fetchImpl: fetchImpl as unknown as typeof fetch }),
     ).rejects.toBeInstanceOf(ApiRequestError);
+  });
+
+  it("M14 list endpoints build expected URLs and query params", async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () =>
+      jsonResponse({ items: [], total: 0, limit: 30, offset: 0, has_more: false }),
+    );
+    const opts = { baseUrl: BASE, fetchImpl: fetchImpl as unknown as typeof fetch };
+
+    await listOrderEscalations("t", { limit: 50, offset: 10 }, opts);
+    await listAdminComplaints("t", { status: "UNDER_ADMIN_REVIEW", offset: 30 }, opts);
+    await listCodDiscrepancies("t", { status: "DISCREPANCY_REPORTED" }, opts);
+    await listPendingFailedHandovers("t", {}, opts);
+
+    expect(fetchImpl.mock.calls.map((c) => c[0])).toEqual([
+      `${BASE}/api/v1/admin/orders/escalations?limit=30&offset=10`,
+      `${BASE}/api/v1/admin/complaints?status=UNDER_ADMIN_REVIEW&limit=30&offset=30`,
+      `${BASE}/api/v1/admin/cod-discrepancies?status=DISCREPANCY_REPORTED&limit=30`,
+      `${BASE}/api/v1/admin/failed-handovers/pending?limit=30`,
+    ]);
+  });
+
+  it("M14 resolve/verify endpoints encode IDs and POST JSON bodies", async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse({ audit_log_id: "al-1" }));
+    const opts = { baseUrl: BASE, fetchImpl: fetchImpl as unknown as typeof fetch };
+
+    await resolvePrepCancel(
+      "t",
+      { orderId: "ord/1", body: { decision: "APPROVE_CANCEL", reason: "out of stock" } },
+      opts,
+    );
+    await resolveComplaint(
+      "t",
+      {
+        complaintId: "cmp/1",
+        body: { verdict: "RESOLVED_SELLER_REMEDY", notes: "refunded", issue_formal_warning: true },
+      },
+      opts,
+    );
+    await resolveCodDiscrepancy(
+      "t",
+      {
+        discrepancyId: "disc/1",
+        body: { verdict: "RESOLVED_ADJUSTED", admin_adjusted_cash_pkr: "150.00", notes: "verified" },
+      },
+      opts,
+    );
+    await verifyFailedHandover(
+      "t",
+      { orderId: "fh/1", body: { verdict: "VERIFIED_CUSTOMER_CAUSED", notes: "no answer" } },
+      opts,
+    );
+
+    expect(fetchImpl.mock.calls.map((c) => [c[0], c[1].method, JSON.parse(c[1].body as string)])).toEqual([
+      [
+        `${BASE}/api/v1/admin/orders/ord%2F1/prep-cancel/resolve`,
+        "POST",
+        { decision: "APPROVE_CANCEL", reason: "out of stock" },
+      ],
+      [
+        `${BASE}/api/v1/admin/complaints/cmp%2F1/resolve`,
+        "POST",
+        { verdict: "RESOLVED_SELLER_REMEDY", notes: "refunded", issue_formal_warning: true },
+      ],
+      [
+        `${BASE}/api/v1/admin/cod-discrepancies/disc%2F1/resolve`,
+        "POST",
+        { verdict: "RESOLVED_ADJUSTED", admin_adjusted_cash_pkr: "150.00", notes: "verified" },
+      ],
+      [
+        `${BASE}/api/v1/admin/failed-handovers/fh%2F1/verify`,
+        "POST",
+        { verdict: "VERIFIED_CUSTOMER_CAUSED", notes: "no answer" },
+      ],
+    ]);
   });
 });

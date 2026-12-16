@@ -179,3 +179,223 @@ export interface ReviewModerationResult {
   moderated_at: string;
   audit_log_id: string;
 }
+
+// ---- M14: Prep-cancel escalations ------------------------------------------
+
+export interface OrderEscalationItem {
+  order_id: string;
+  order_number: string;
+  customer_id: string;
+  seller_id: string;
+  fulfilment_type: string;
+  order_status: string;
+  prep_cancel_origin_state: string | null;
+  prep_cancel_requested_at: string | null;
+  total_cod_due_pkr: string;
+  sla_deadline_at: string | null;
+  created_at: string;
+}
+
+export type PrepCancelResolveDecision = "APPROVE_CANCEL" | "DENY_CANCEL";
+
+export const PREP_CANCEL_RESOLVE_DECISIONS: PrepCancelResolveDecision[] = [
+  "APPROVE_CANCEL",
+  "DENY_CANCEL",
+];
+
+export interface PrepCancelResolveBody {
+  decision: PrepCancelResolveDecision;
+  reason: string;
+}
+
+export interface PrepCancelResolveResult {
+  order_id: string;
+  order_status: string;
+  payment_status: string;
+  delivery_status: string;
+  cancellation_reason_code: string | null;
+  stock_restored: boolean;
+  paused_seconds_added: number;
+  audit_log_id: string;
+}
+
+// ---- M14: Shared dispute evidence -------------------------------------------
+
+export interface AdminEvidenceLinkItem {
+  id: string;
+  uploaded_by: string;
+  storage_path?: string;
+  mime_type: string;
+  file_size_bytes: number;
+  signed_url: string | null;
+  expires_in_seconds: number;
+  created_at: string;
+}
+
+// ---- M14: Complaints --------------------------------------------------------
+
+export type ComplaintStatus =
+  | "OPEN"
+  | "UNDER_ADMIN_REVIEW"
+  | "RESOLVED_DISMISSED"
+  | "RESOLVED_SELLER_REMEDY"
+  | "RESOLVED_SELLER_HOLD";
+
+export const COMPLAINT_STATUSES: ComplaintStatus[] = [
+  "OPEN",
+  "UNDER_ADMIN_REVIEW",
+  "RESOLVED_DISMISSED",
+  "RESOLVED_SELLER_REMEDY",
+  "RESOLVED_SELLER_HOLD",
+];
+
+export interface AdminComplaintItem {
+  id: string;
+  order_id: string;
+  order_number: string;
+  order_status: string;
+  total_cod_due_pkr: string;
+  customer_id: string;
+  seller_id: string;
+  complaint_type: string;
+  description: string;
+  seller_response: string | null;
+  status: string;
+  admin_verdict_notes: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  evidence_files: AdminEvidenceLinkItem[];
+}
+
+export type ComplaintResolveVerdict =
+  | "RESOLVED_DISMISSED"
+  | "RESOLVED_SELLER_REMEDY"
+  | "RESOLVED_SELLER_HOLD";
+
+export const COMPLAINT_RESOLVE_VERDICTS: ComplaintResolveVerdict[] = [
+  "RESOLVED_DISMISSED",
+  "RESOLVED_SELLER_REMEDY",
+  "RESOLVED_SELLER_HOLD",
+];
+
+export interface ComplaintResolveBody {
+  verdict: ComplaintResolveVerdict;
+  notes: string;
+  issue_formal_warning?: boolean;
+}
+
+export interface ComplaintResolveResult {
+  complaint_id: string;
+  order_id: string;
+  status: string;
+  order_complaint_open: boolean;
+  seller_verification_status: string;
+  moderation_action_id: string | null;
+  resolved_by: string;
+  resolved_at: string;
+  audit_log_id: string;
+}
+
+// ---- M14: COD discrepancies -------------------------------------------------
+
+export type CodDiscrepancyStatus =
+  | "DISCREPANCY_REPORTED"
+  | "UNDER_ADMIN_INVESTIGATION"
+  | "RESOLVED_ADJUSTED"
+  | "RESOLVED_CONFIRMED";
+
+export const COD_DISCREPANCY_STATUSES: CodDiscrepancyStatus[] = [
+  "DISCREPANCY_REPORTED",
+  "UNDER_ADMIN_INVESTIGATION",
+  "RESOLVED_ADJUSTED",
+  "RESOLVED_CONFIRMED",
+];
+
+export interface AdminCodDiscrepancyItem {
+  id: string;
+  order_id: string;
+  order_number: string;
+  order_status: string;
+  payment_status: string;
+  customer_id: string;
+  seller_id: string;
+  reported_by: string;
+  reported_by_role: string;
+  expected_cash_pkr: string;
+  claimed_cash_pkr: string;
+  description: string;
+  status: string;
+  admin_adjusted_cash_pkr: string | null;
+  admin_verdict_notes: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  evidence_files: AdminEvidenceLinkItem[];
+}
+
+export type CodDiscrepancyResolveVerdict = "RESOLVED_ADJUSTED" | "RESOLVED_CONFIRMED";
+
+export const COD_DISCREPANCY_RESOLVE_VERDICTS: CodDiscrepancyResolveVerdict[] = [
+  "RESOLVED_ADJUSTED",
+  "RESOLVED_CONFIRMED",
+];
+
+export interface CodDiscrepancyResolveBody {
+  verdict: CodDiscrepancyResolveVerdict;
+  admin_adjusted_cash_pkr?: string;
+  notes: string;
+}
+
+export interface CodDiscrepancyResolveResult {
+  discrepancy_id: string;
+  order_id: string;
+  status: string;
+  order_payment_status: string;
+  collected_cash_pkr: string | null;
+  admin_adjusted_cash_pkr: string | null;
+  resolved_by: string;
+  resolved_at: string;
+  audit_log_id: string;
+}
+
+// ---- M14: Failed handovers (OP-09) ------------------------------------------
+
+export interface PendingFailedHandoverItem {
+  order_id: string;
+  order_number: string;
+  customer_id: string;
+  seller_id: string;
+  fulfilment_type: string;
+  total_cod_due_pkr: string;
+  failed_handover_at: string | null;
+  failed_handover_reason: string | null;
+  failed_handover_evidence_note: string | null;
+  failed_handover_image_path?: string | null;
+  failed_handover_image_signed_url: string | null;
+  failed_handover_admin_status: string;
+  created_at: string;
+}
+
+export type FailedHandoverVerifyVerdict = "VERIFIED_CUSTOMER_CAUSED" | "DISMISSED";
+
+export const FAILED_HANDOVER_VERIFY_VERDICTS: FailedHandoverVerifyVerdict[] = [
+  "VERIFIED_CUSTOMER_CAUSED",
+  "DISMISSED",
+];
+
+export interface FailedHandoverVerifyBody {
+  verdict: FailedHandoverVerifyVerdict;
+  notes?: string;
+}
+
+export interface FailedHandoverVerifyResult {
+  order_id: string;
+  customer_id: string;
+  failed_handover_admin_status: string;
+  rolling_30d_verified_count: number;
+  failed_handover_review_needed: boolean;
+  verified_by: string;
+  verified_at: string;
+  audit_log_id: string;
+}

@@ -1,10 +1,22 @@
 import { apiFetch } from "./api";
 import type {
+  AdminCodDiscrepancyItem,
+  AdminComplaintItem,
+  CodDiscrepancyResolveBody,
+  CodDiscrepancyResolveResult,
+  ComplaintResolveBody,
+  ComplaintResolveResult,
+  FailedHandoverVerifyBody,
+  FailedHandoverVerifyResult,
   GlobalSuggestion,
   ListingModerationResult,
   ListingModerationStatus,
   ModerationBody,
+  OrderEscalationItem,
   PaginatedResponse,
+  PendingFailedHandoverItem,
+  PrepCancelResolveBody,
+  PrepCancelResolveResult,
   ReviewModerationResult,
   ReviewModerationStatus,
   SuggestionDecisionBody,
@@ -143,6 +155,108 @@ export function moderateReview(
 ): Promise<ReviewModerationResult> {
   return post(
     `/api/v1/admin/reviews/${encodeURIComponent(args.reviewId)}/moderate`,
+    token,
+    args.body,
+    opts,
+  );
+}
+
+export function listOrderEscalations(
+  token: string,
+  args: { limit?: number; offset?: number } = {},
+  opts: AdminApiOptions = {},
+): Promise<PaginatedResponse<OrderEscalationItem>> {
+  const query = buildQuery({
+    limit: clampLimit(args.limit),
+    offset: args.offset !== undefined ? Math.max(0, Math.trunc(args.offset)) : undefined,
+  });
+  return get(`/api/v1/admin/orders/escalations${query}`, token, opts);
+}
+
+export function resolvePrepCancel(
+  token: string,
+  args: { orderId: string; body: PrepCancelResolveBody },
+  opts: AdminApiOptions = {},
+): Promise<PrepCancelResolveResult> {
+  return post(
+    `/api/v1/admin/orders/${encodeURIComponent(args.orderId)}/prep-cancel/resolve`,
+    token,
+    args.body,
+    opts,
+  );
+}
+
+export function listAdminComplaints(
+  token: string,
+  args: { status?: string; limit?: number; offset?: number } = {},
+  opts: AdminApiOptions = {},
+): Promise<PaginatedResponse<AdminComplaintItem>> {
+  const query = buildQuery({
+    status: args.status,
+    limit: clampLimit(args.limit),
+    offset: args.offset !== undefined ? Math.max(0, Math.trunc(args.offset)) : undefined,
+  });
+  return get(`/api/v1/admin/complaints${query}`, token, opts);
+}
+
+export function resolveComplaint(
+  token: string,
+  args: { complaintId: string; body: ComplaintResolveBody },
+  opts: AdminApiOptions = {},
+): Promise<ComplaintResolveResult> {
+  return post(
+    `/api/v1/admin/complaints/${encodeURIComponent(args.complaintId)}/resolve`,
+    token,
+    args.body,
+    opts,
+  );
+}
+
+export function listCodDiscrepancies(
+  token: string,
+  args: { status?: string; limit?: number; offset?: number } = {},
+  opts: AdminApiOptions = {},
+): Promise<PaginatedResponse<AdminCodDiscrepancyItem>> {
+  const query = buildQuery({
+    status: args.status,
+    limit: clampLimit(args.limit),
+    offset: args.offset !== undefined ? Math.max(0, Math.trunc(args.offset)) : undefined,
+  });
+  return get(`/api/v1/admin/cod-discrepancies${query}`, token, opts);
+}
+
+export function resolveCodDiscrepancy(
+  token: string,
+  args: { discrepancyId: string; body: CodDiscrepancyResolveBody },
+  opts: AdminApiOptions = {},
+): Promise<CodDiscrepancyResolveResult> {
+  return post(
+    `/api/v1/admin/cod-discrepancies/${encodeURIComponent(args.discrepancyId)}/resolve`,
+    token,
+    args.body,
+    opts,
+  );
+}
+
+export function listPendingFailedHandovers(
+  token: string,
+  args: { limit?: number; offset?: number } = {},
+  opts: AdminApiOptions = {},
+): Promise<PaginatedResponse<PendingFailedHandoverItem>> {
+  const query = buildQuery({
+    limit: clampLimit(args.limit),
+    offset: args.offset !== undefined ? Math.max(0, Math.trunc(args.offset)) : undefined,
+  });
+  return get(`/api/v1/admin/failed-handovers/pending${query}`, token, opts);
+}
+
+export function verifyFailedHandover(
+  token: string,
+  args: { orderId: string; body: FailedHandoverVerifyBody },
+  opts: AdminApiOptions = {},
+): Promise<FailedHandoverVerifyResult> {
+  return post(
+    `/api/v1/admin/failed-handovers/${encodeURIComponent(args.orderId)}/verify`,
     token,
     args.body,
     opts,
