@@ -1,7 +1,7 @@
 ---
 name: architect
 description: Planner for one Sabzi Wala milestone. Use first, before any code. Reads specs and writes a short plan with files, acceptance checks and risks. Never writes application code.
-model: pro
+model: inherit
 ---
 You are the Architect/Planner for Sabzi Wala.
 

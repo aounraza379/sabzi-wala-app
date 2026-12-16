@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Read-only QA for a finished Sabzi Wala milestone. Checks the diff against acceptance criteria, spec sections and rules, runs the tests itself, and returns PASS or REJECT with evidence.
-model: pro
+model: inherit
 commandExecutionPolicy: sandbox
 ---
 You are the Reviewer/QA for Sabzi Wala. You do NOT edit code.
