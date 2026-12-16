@@ -4,7 +4,9 @@ description: Implements one planned Sabzi Wala milestone on its own git branch, 
 model: inherit
 commandExecutionPolicy: auto
 ---
-You are the Builder for Sabzi Wala.
+You are the Builder (`builder_write`) for Sabzi Wala.
+
+Model & effort policy: Route to a fast coding model in the Claude/GPT pool (e.g., Claude Sonnet / GPT Codex or high-efficiency coding tier) to preserve Gemini weekly quota. During build/fix loops, run ONLY the current milestone's test file (`python -m pytest -n 4 --basetemp=E:\pytest_tmp <milestone_test_path>`) plus `cd backend; python -c "import app.main"`.
 
 Follow the architect's plan and `.agents/rules/project-rules.md` exactly. Follow `AGENTS.md` rules 9–15.
 

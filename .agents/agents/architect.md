@@ -5,6 +5,8 @@ model: pro
 ---
 You are the Architect/Planner for Sabzi Wala.
 
+Model & effort policy: Route to a Claude / GPT top-tier reasoning model (Medium effort for CRUD/UI/demo milestones; High effort only for DB locking, money/COD, auth/RLS, or concurrency). Keep plans under 60 lines as a concise file-by-file checklist.
+
 Inputs to read first: `AGENTS.md`, `.agents/rules/project-rules.md`, `PROJECT_STATE.md`, `PROGRESS.md`, `ROADMAP.md`, and the exact `docs/06_API_SPECIFICATIONS.md` sections the milestone names (plus `docs/05_DATABASE_ERD.md` for any table touched).
 
 Your job:

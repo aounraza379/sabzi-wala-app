@@ -30,7 +30,18 @@
 
 ## 4. Fast Test & Milestone Workflow Rules
 - **Intermediate loops (Builder / Reviewer / Auditor fixes):** Run ONLY the current milestone's test file (e.g., `python -m pytest -n 4 --basetemp=E:\pytest_tmp tests/api/test_<milestone>.py`) plus `cd backend; python -c "import app.main"`. Never run the full `tests/api tests/db tests/worker` suite during intermediate fix loops.
-- **Final gate (once, after Reviewer `PASS` + Auditor `APPROVED_TO_MERGE`):** Run the full regression suite once in parallel: `python -m pytest -n 4 --basetemp=E:\pytest_tmp tests/api tests/db tests/worker`.
+- **Final gate (once, after required review gate(s) pass):** Run the full regression suite once in parallel: `python -m pytest -n 4 --basetemp=E:\pytest_tmp tests/api tests/db tests/worker`.
 - **Low `C:` disk space & temp cleanup:** Pass `--basetemp=E:\pytest_tmp` to `pytest` whenever `C:` drive free space is low, and clean up `E:\pytest_tmp` after test runs (`if (Test-Path E:\pytest_tmp) { Remove-Item -Recurse -Force E:\pytest_tmp }`).
 - **Parallel safety (`-n 4`):** Verified safe for the full suite (`tests/api/conftest.py` uses `new_test_user_id()` / `uuid.uuid4()`, rolled-back transactions, and per-worker in-memory rate limiters; `test_persistence.py` isolates `PERSISTENCE_TEST_USER_ID` to a single test; `tests/db/test_stock_trigger.py` uses fresh UUIDs per test). Keep future tests `-n 4`-safe: always use `uuid.uuid4()` for users/entities/slugs, never reuse `00000000-0000-4000-8000-000000000001`, and never commit mutations to singleton `platform_settings`.
 - **Architect plans:** Keep under 60 lines as a file-by-file checklist only (no prose summaries of unchanged files).
+
+## 5. Model Routing & Effort Calibration
+- **Model Pool Balance (preserve Gemini weekly quota by prioritizing Claude/GPT pools):**
+  - `architect`: Claude / GPT top-tier reasoning model (Medium effort for CRUD/UI/demo; High effort only for DB locking/money/concurrency).
+  - `builder` (`builder_write`): Fast coding model in the Claude/GPT pool (e.g., Claude Sonnet / GPT Codex or high-efficiency tier).
+  - `reviewer`: Cross-family model different from Builder (e.g., GPT if Builder is Claude, or Claude if Builder is Gemini) for independent defect detection.
+  - `auditor` (HIGH-risk only): Top-tier Claude Opus / GPT reasoning model with High effort.
+- **Effort Calibration:**
+  - **HIGH** + `Reviewer` + `Auditor`: ONLY for milestones touching money/COD settlements, stock locks, auth/RLS, migrations, or background concurrency.
+  - **MEDIUM** + `Reviewer` ONLY (skip `Auditor`): read/analytics, frontend UI, demo/hardening, or non-financial CRUD milestones.
+  - **LOW**: docs, status updates, and merge housekeeping.
