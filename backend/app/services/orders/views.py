@@ -559,7 +559,18 @@ async def get_customer_order_detail(
     active_proposals = await _load_active_proposals(session, order_id)
     cod_discrepancy = await _load_cod_discrepancy(session, order_id)
 
-    can_review = row["order_status"] == "COMPLETED" and not bool(row["complaint_open"])
+    has_review = (
+        await session.execute(
+            text("SELECT 1 FROM public.reviews WHERE order_id = :order_id"),
+            {"order_id": order_id},
+        )
+    ).first() is not None
+
+    can_review = (
+        row["order_status"] == "COMPLETED"
+        and not bool(row["complaint_open"])
+        and not has_review
+    )
 
     return CustomerOrderDetailResponse(
         id=row["id"],

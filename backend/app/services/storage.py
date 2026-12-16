@@ -21,12 +21,19 @@ ALLOWED_DOWNLOAD_BUCKETS: frozenset[str] = frozenset(
 )
 _SAFE_STORAGE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 MAX_VERIFICATION_DOC_BYTES = 2 * 1024 * 1024  # 2 MiB (2,097,152 bytes)
+MAX_DISPUTE_EVIDENCE_BYTES = 5 * 1024 * 1024  # 5 MiB (5,242,880 bytes)
 SIGNED_UPLOAD_EXPIRES_SECONDS = 300
 SIGNED_DOWNLOAD_EXPIRES_SECONDS = 300
 ALLOWED_VERIFICATION_MIME_TYPES: dict[str, str] = {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
+}
+ALLOWED_DISPUTE_EVIDENCE_MIME_TYPES: dict[str, str] = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "application/pdf": "pdf",
 }
 
 
@@ -112,8 +119,9 @@ def _resolve_signed_url(base_url: str, raw_url: str) -> str:
     return f"{base_url}/storage/v1/{stripped}"
 
 
-async def create_signed_verification_upload_url(
+async def _create_signed_upload_url(
     *,
+    bucket: str,
     storage_path: str,
     settings: Settings,
     http_client: httpx.AsyncClient | None = None,
@@ -128,7 +136,7 @@ async def create_signed_verification_upload_url(
             "Storage signing is not configured on this server.",
         )
 
-    endpoint = f"{base_url}/storage/v1/object/upload/sign/{VERIFICATION_DOCS_BUCKET}/{storage_path}"
+    endpoint = f"{base_url}/storage/v1/object/upload/sign/{bucket}/{storage_path}"
     headers = {
         "apikey": service_key,
         "Authorization": f"Bearer {service_key}",
@@ -180,11 +188,129 @@ async def create_signed_verification_upload_url(
     token = payload.get("token")
     resolved_url = _resolve_signed_url(base_url, raw_url)
     return SignedUploadUrlResult(
-        bucket=VERIFICATION_DOCS_BUCKET,
+        bucket=bucket,
         storage_path=storage_path,
         upload_url=resolved_url,
         token=token if isinstance(token, str) else None,
         expires_in_seconds=SIGNED_UPLOAD_EXPIRES_SECONDS,
+    )
+
+
+async def create_signed_verification_upload_url(
+    *,
+    storage_path: str,
+    settings: Settings,
+    http_client: httpx.AsyncClient | None = None,
+) -> SignedUploadUrlResult:
+    """Request a 5-minute signed upload URL in the private verification-docs bucket."""
+    return await _create_signed_upload_url(
+        bucket=VERIFICATION_DOCS_BUCKET,
+        storage_path=storage_path,
+        settings=settings,
+        http_client=http_client,
+    )
+
+
+def validate_dispute_evidence_meta(mime_type: str, file_size_bytes: int) -> str:
+    """Validate dispute evidence MIME type and size (<= 5 MB); return normalized MIME type."""
+    normalized_mime = mime_type.strip().lower()
+    if normalized_mime not in ALLOWED_DISPUTE_EVIDENCE_MIME_TYPES:
+        raise AppError(
+            413,
+            "UNSUPPORTED_MEDIA_TYPE",
+            "Unsupported media type. Allowed types: image/jpeg, image/png, image/webp, application/pdf.",
+            details={
+                "mime_type": normalized_mime,
+                "allowed_mime_types": sorted(ALLOWED_DISPUTE_EVIDENCE_MIME_TYPES.keys()),
+            },
+        )
+    if file_size_bytes <= 0:
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "file_size_bytes must be greater than 0.",
+            details={"file_size_bytes": file_size_bytes},
+        )
+    if file_size_bytes > MAX_DISPUTE_EVIDENCE_BYTES:
+        raise AppError(
+            413,
+            "FILE_TOO_LARGE",
+            "Dispute evidence file exceeds the maximum allowed size of 5 MB.",
+            details={
+                "file_size_bytes": file_size_bytes,
+                "max_bytes": MAX_DISPUTE_EVIDENCE_BYTES,
+            },
+        )
+    return normalized_mime
+
+
+def build_dispute_evidence_path(
+    user_id: uuid.UUID,
+    mime_type: str,
+    order_id: uuid.UUID | None = None,
+) -> str:
+    """Build deterministic private dispute-evidence object path scoped to the caller."""
+    normalized_mime = mime_type.strip().lower()
+    ext = ALLOWED_DISPUTE_EVIDENCE_MIME_TYPES[normalized_mime]
+    if order_id is not None:
+        return f"orders/{order_id}/{user_id}/{uuid.uuid4()}.{ext}"
+    return f"disputes/{user_id}/{uuid.uuid4()}.{ext}"
+
+
+def validate_owned_dispute_evidence_path(
+    user_id: uuid.UUID,
+    storage_path: str,
+    *,
+    order_id: uuid.UUID | None = None,
+) -> str:
+    """Ensure a submitted dispute evidence storage_path is safe and scoped to the caller.
+
+    Accepts:
+      - ``disputes/{user_id}/{filename}``
+      - ``orders/{order_id}/{user_id}/{filename}`` (when ``order_id`` matches)
+    Prevents path traversal and cross-user/cross-order storage path theft.
+    """
+    cleaned = storage_path.strip()
+    if not is_safe_storage_path(cleaned):
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "Invalid dispute evidence storage_path.",
+            details={"storage_path": cleaned},
+        )
+
+    parts = cleaned.split("/")
+    user_str = str(user_id)
+    valid_disputes_path = len(parts) == 3 and parts[0] == "disputes" and parts[1] == user_str
+    valid_orders_path = (
+        order_id is not None
+        and len(parts) == 4
+        and parts[0] == "orders"
+        and parts[1] == str(order_id)
+        and parts[2] == user_str
+    )
+    if not (valid_disputes_path or valid_orders_path):
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "Dispute evidence storage_path must belong to the authenticated caller.",
+            details={"storage_path": cleaned},
+        )
+    return cleaned
+
+
+async def create_signed_dispute_evidence_upload_url(
+    *,
+    storage_path: str,
+    settings: Settings,
+    http_client: httpx.AsyncClient | None = None,
+) -> SignedUploadUrlResult:
+    """Request a 5-minute signed upload URL in the private dispute-evidence bucket."""
+    return await _create_signed_upload_url(
+        bucket=DISPUTE_EVIDENCE_BUCKET,
+        storage_path=storage_path,
+        settings=settings,
+        http_client=http_client,
     )
 
 
