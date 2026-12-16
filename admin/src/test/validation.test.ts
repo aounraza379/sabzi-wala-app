@@ -2,10 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   isUuid,
   parseAliases,
+  validateAccountModeration,
+  validateAdminUserCreate,
+  validateAreaForm,
+  validateAuditLogFilters,
+  validateCategoryForm,
+  validateCityForm,
   validateCodDiscrepancyResolve,
   validateComplaintResolve,
   validateFailedHandoverVerify,
   validateModeration,
+  validatePlatformSettings,
   validatePrepCancelResolve,
   validateSuggestionDecision,
   validateVerificationDecision,
@@ -238,6 +245,148 @@ describe("validateFailedHandoverVerify", () => {
     ).toEqual({
       ok: true,
       value: { verdict: "VERIFIED_CUSTOMER_CAUSED", notes: "gate locked" },
+    });
+  });
+});
+
+const U1 = "11111111-1111-4111-8111-111111111111";
+
+describe("validateAccountModeration", () => {
+  it("enforces duration 1..14 for TEMP_CUSTOMER_RESTRICTION and super_admin gate", () => {
+    expect(
+      validateAccountModeration({
+        targetUserId: U1,
+        triggerSource: "MANUAL",
+        actionType: "TEMP_CUSTOMER_RESTRICTION",
+        durationDays: "15",
+        reason: "repeated no-shows",
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      validateAccountModeration({
+        targetUserId: U1,
+        triggerSource: "MANUAL",
+        actionType: "PERMANENT_BAN",
+        reason: "fraud",
+        isSuperAdmin: false,
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      validateAccountModeration({
+        targetUserId: U1,
+        triggerSource: "OP09_3_FAILED_HANDOVERS",
+        actionType: "TEMP_CUSTOMER_RESTRICTION",
+        durationDays: "7",
+        reason: " 3 verified failed handovers ",
+        isSuperAdmin: false,
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        target_user_id: U1,
+        trigger_source: "OP09_3_FAILED_HANDOVERS",
+        action_type: "TEMP_CUSTOMER_RESTRICTION",
+        duration_days: 7,
+        reason: "3 verified failed handovers",
+      },
+    });
+  });
+});
+
+describe("validateAdminUserCreate", () => {
+  it("validates email, password, and full_name", () => {
+    expect(
+      validateAdminUserCreate({ email: "bad", password: "password123", fullName: "A" }).ok,
+    ).toBe(false);
+    expect(
+      validateAdminUserCreate({ email: "a@b.pk", password: "        ", fullName: "A" }).ok,
+    ).toBe(false);
+    expect(
+      validateAdminUserCreate({ email: " Ops@SabziWala.pk ", password: "password123", fullName: " Ali " }),
+    ).toEqual({
+      ok: true,
+      value: { email: "ops@sabziwala.pk", password: "password123", full_name: "Ali" },
+    });
+  });
+});
+
+describe("validatePlatformSettings", () => {
+  it("requires non-empty patch excluding reason and weight sum == 1.000", () => {
+    expect(validatePlatformSettings({ reason: "only reason" }).ok).toBe(false);
+    expect(
+      validatePlatformSettings({
+        weight_distance: "0.500",
+        weight_rating: "0.500",
+        weight_reliability: "0.500",
+      }).ok,
+    ).toBe(false);
+    expect(
+      validatePlatformSettings({
+        weight_distance: "0.400",
+        weight_rating: "0.350",
+        weight_reliability: "0.250",
+        reason: " tune weights ",
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        weight_distance: "0.400",
+        weight_rating: "0.350",
+        weight_reliability: "0.250",
+        reason: "tune weights",
+      },
+    });
+  });
+});
+
+describe("taxonomy and audit validators", () => {
+  it("validates city, area, category, and audit log filters", () => {
+    expect(
+      validateCityForm({
+        mode: "create",
+        slug: "Bad Slug!",
+        nameEn: "Lahore",
+        nameUr: "لاہور",
+        timezone: "Asia/Karachi",
+        centerLat: "31.5",
+        centerLng: "74.3",
+        isActive: true,
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      validateAreaForm({
+        mode: "create",
+        cityId: U1,
+        nameEn: "Gulberg",
+        nameUr: "گلبرگ",
+        centroidLat: "95",
+        centroidLng: "74.3",
+        isActive: true,
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      validateCategoryForm({
+        mode: "update",
+        categoryId: U1,
+        parentId: "",
+        nameEn: "",
+        nameUr: "",
+        displayOrder: "",
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      validateAuditLogFilters({ actionType: "CITY", targetEntityType: "", adminUserId: "bad" }).ok,
+    ).toBe(false);
+    expect(
+      validateAuditLogFilters({ actionType: " CITY ", targetEntityType: " cities ", adminUserId: U1 }),
+    ).toEqual({
+      ok: true,
+      value: { actionType: "CITY", targetEntityType: "cities", adminUserId: U1 },
     });
   });
 });

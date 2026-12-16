@@ -263,12 +263,16 @@ describe("Admin auth gating - M13 additions", () => {
   it.each([
     ["/admin-users", "Admin Users"],
     ["/platform-settings", "Platform Settings"],
-  ])("%s is still a placeholder for a later milestone", async (path, title) => {
+    ["/taxonomy", "Cities / Areas / Categories"],
+    ["/audit-logs", "Audit Logs"],
+  ])("super_admin can reach live M15 route %s", async (path, title) => {
     const fetchMe = vi.fn().mockResolvedValue(makeMe({ roles: ["super_admin"] }));
 
     renderAppAt(path, { session: makeSession(), fetchMeImpl: fetchMe });
 
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
-    expect(screen.getByText(/will be wired to the live backend admin endpoints/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/will be wired to the live backend admin endpoints/i),
+    ).not.toBeInTheDocument();
   });
 });
