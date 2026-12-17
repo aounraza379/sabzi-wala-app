@@ -22,6 +22,10 @@ class AppState extends ChangeNotifier {
   final SecureStorageService _storage;
   final ApiClient _apiClient;
 
+  ApiClient get apiClient => _apiClient;
+  Future<void> Function()? onSignedIn;
+  VoidCallback? onSignedOut;
+
   AppMode _mode = AppMode.guest;
   AuthMe? _authMe;
   Locale _locale = const Locale('en');
@@ -96,6 +100,9 @@ class AppState extends ChangeNotifier {
       if (!isLockedOut && _mode == AppMode.guest) {
         _mode = AppMode.customer;
       }
+      if (!isLockedOut) {
+        await onSignedIn?.call();
+      }
     } on ApiError catch (err) {
       if (err.isAnonymized) {
         _authMe = null;
@@ -107,6 +114,7 @@ class AppState extends ChangeNotifier {
         _isAnonymized = false;
         _mode = AppMode.guest;
         _showAuthScreen = true;
+        onSignedOut?.call();
       } else if (fromFreshLogin) {
         _errorMessage = err.message;
         rethrow;
@@ -137,6 +145,9 @@ class AppState extends ChangeNotifier {
       }
 
       _mode = AppMode.customer;
+      if (!isLockedOut) {
+        await onSignedIn?.call();
+      }
       return true;
     } on ApiError catch (err) {
       if (err.isAnonymized) {
@@ -280,6 +291,7 @@ class AppState extends ChangeNotifier {
       _showAuthScreen = true;
       _errorMessage = null;
       _rememberedEmail = await _authService.readRememberedEmail();
+      onSignedOut?.call();
     } finally {
       _isBusy = false;
       notifyListeners();

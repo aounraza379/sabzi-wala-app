@@ -58,5 +58,124 @@
   "adminOnlyTitle": "Admin Web Dashboard Required",
   "adminOnlyMessage": "Administrator accounts cannot use the mobile app. Please sign in on the Sabzi Wala Admin Web Dashboard.",
   "loadingSession": "Loading your session...",
-  "unexpectedError": "Something went wrong. Please try again."
+  "unexpectedError": "Something went wrong. Please try again.",
+  "discoverTab": "Discover",
+  "cartTab": "Cart",
+  "ordersTab": "Orders",
+  "cityLabel": "City",
+  "areaLabel": "Area",
+  "allAreasLabel": "All Areas",
+  "deliveryLabel": "Delivery",
+  "pickupLabel": "Pickup",
+  "cityWideLabel": "City-wide",
+  "searchHint": "Search shops, sabzi, aloo, pyaz...",
+  "manualLocationButton": "Set Lat/Lng",
+  "latitudeLabel": "Latitude",
+  "longitudeLabel": "Longitude",
+  "snapLocationButton": "Snap Location",
+  "snappedToArea": "Snapped to {area}",
+  "@snappedToArea": {
+    "placeholders": {
+      "area": { "type": "String" }
+    }
+  },
+  "outsideThreshold": "Outside delivery zone threshold",
+  "openBadge": "Open",
+  "closedBadge": "Closed",
+  "kmAway": "{km} km",
+  "@kmAway": {
+    "placeholders": {
+      "km": { "type": "String" }
+    }
+  },
+  "deliveryFeeLabel": "Delivery: {fee}",
+  "@deliveryFeeLabel": {
+    "placeholders": {
+      "fee": { "type": "String" }
+    }
+  },
+  "freeLabel": "Free",
+  "minOrderLabel": "Min order: {amount}",
+  "@minOrderLabel": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "noShopsFound": "No shops found for your location and filter.",
+  "shopsSectionTitle": "Shops",
+  "productsSectionTitle": "Products",
+  "comparePricesButton": "Compare Prices",
+  "listingsTab": "Items",
+  "reviewsTab": "Reviews",
+  "addToCartButton": "Add",
+  "addedToCart": "Added to cart",
+  "outOfStockBadge": "Unavailable",
+  "limitedStockLabel": "Stock: {qty}",
+  "@limitedStockLabel": {
+    "placeholders": {
+      "qty": { "type": "String" }
+    }
+  },
+  "noListingsFound": "No items available in this shop.",
+  "noReviewsFound": "No reviews yet.",
+  "priceCompareTitle": "Price Comparison",
+  "perUnitLabel": "{price} / {unit}",
+  "@perUnitLabel": {
+    "placeholders": {
+      "price": { "type": "String" },
+      "unit": { "type": "String" }
+    }
+  },
+  "cartTitle": "Your Cart",
+  "emptyCartTitle": "Your cart is empty",
+  "emptyCartSubtitle": "Add fresh vegetables from nearby shops to get started.",
+  "clearCartButton": "Clear Cart",
+  "sellerSwitchTitle": "Switch Seller?",
+  "sellerSwitchMessage": "Your cart already has items from another shop. Replace cart with this item?",
+  "switchSellerConfirm": "Replace Cart",
+  "cancelButton": "Cancel",
+  "guestCheckoutPrompt": "Sign in to save your cart and place a Cash on Delivery order.",
+  "signInToCheckout": "Sign In to Checkout",
+  "proceedToCheckout": "Proceed to Checkout",
+  "subtotalLabel": "Items Subtotal",
+  "platformFeeLabel": "Platform Fee",
+  "estimatedTotalLabel": "Estimated Total",
+  "minOrderNotMet": "Minimum order amount not met.",
+  "unavailableItemsInCart": "Some items in your cart are currently unavailable.",
+  "cartMergeWarningsTitle": "Cart updated after sign-in",
+  "checkoutTitle": "Checkout (COD)",
+  "deliveryAddressTitle": "Delivery Address",
+  "addAddressButton": "Add Address",
+  "addressLabelField": "Label (e.g. Home)",
+  "streetAddressField": "Street Address",
+  "landmarkField": "Landmark (optional)",
+  "saveAddressButton": "Save Address",
+  "contactPhoneLabel": "Contact Phone (Pakistan)",
+  "phoneHint": "03001234567 or +923001234567",
+  "invalidPhoneError": "Enter a valid Pakistani mobile number (03XXXXXXXXX or +923XXXXXXXXX).",
+  "unavailablePrefTitle": "If an item is unavailable",
+  "prefAskMeFirst": "Ask me first",
+  "prefRemoveRest": "Remove & deliver rest",
+  "prefCancelOrder": "Cancel entire order",
+  "codSummaryTitle": "Cash on Delivery Summary",
+  "placeOrderButton": "Place COD Order",
+  "orderPlacedSuccess": "Order placed successfully!",
+  "selectAddressError": "Please select or add a delivery address.",
+  "activeOrdersTab": "Active",
+  "orderHistoryTab": "History",
+  "noOrdersFound": "No orders found.",
+  "orderStatusLabel": "Order",
+  "paymentStatusLabel": "Payment",
+  "deliveryStatusLabel": "Delivery",
+  "orderItemsTitle": "Order Items",
+  "statusTimelineTitle": "Status Timeline",
+  "maskedPhoneNotice": "Contact number masked until active fulfilment",
+  "cancelOrderButton": "Cancel Order",
+  "confirmCancelTitle": "Cancel Order?",
+  "cancelNoteHint": "Optional reason",
+  "confirmReceivedButton": "Confirm Received",
+  "proposalPendingTitle": "Seller Change Proposal (OP-05)",
+  "approveProposalButton": "Approve",
+  "rejectProposalButton": "Reject",
+  "pickupCodeLabel": "Pickup Code"
 }

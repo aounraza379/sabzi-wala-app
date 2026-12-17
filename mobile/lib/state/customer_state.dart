@@ -1,0 +1,794 @@
+import 'package:flutter/material.dart';
+
+import '../core/api_client.dart';
+import '../core/api_error.dart';
+import '../models/address.dart';
+import '../models/cart.dart';
+import '../models/discovery.dart';
+import '../models/order.dart';
+
+/// Manages customer & guest discovery, cart, checkout, addresses, and orders.
+class CustomerState extends ChangeNotifier {
+  CustomerState({
+    required this._apiClient,
+    this._isAuthenticated = false,
+  });
+
+  final ApiClient _apiClient;
+  bool _isAuthenticated;
+
+  // Location & fulfilment
+  List<City> _cities = const [];
+  List<Area> _areas = const [];
+  City? _selectedCity;
+  Area? _selectedArea;
+  double _lat = 31.4504;
+  double _lng = 73.1350;
+  String _fulfilmentType = 'DELIVERY';
+  bool _cityWide = false;
+  SnappedLocation? _lastSnap;
+
+  // Discovery
+  bool _discoveryInitialized = false;
+  bool _isLoadingShops = false;
+  bool _isSearching = false;
+  List<ShopSummary> _shops = const [];
+  String _searchQuery = '';
+  DiscoverySearchResult? _searchResult;
+
+  // Cart
+  bool _isLoadingCart = false;
+  Cart? _serverCart;
+  final List<GuestCartItem> _guestItems = [];
+  CartConflict? _pendingConflict;
+  CartMergeResponse? _lastMergeResult;
+
+  // Addresses & checkout
+  List<SavedAddress> _addresses = const [];
+  String? _selectedAddressId;
+  bool _isSubmittingOrder = false;
+
+  // Orders
+  bool _isLoadingOrders = false;
+  List<OrderSummary> _activeOrders = const [];
+  List<OrderSummary> _historyOrders = const [];
+  OrderDetail? _selectedOrder;
+
+  String? _errorMessage;
+
+  // Getters
+  bool get isAuthenticated => _isAuthenticated;
+  List<City> get cities => _cities;
+  List<Area> get areas => _areas;
+  City? get selectedCity => _selectedCity;
+  Area? get selectedArea => _selectedArea;
+  double get lat => _lat;
+  double get lng => _lng;
+  String get fulfilmentType => _fulfilmentType;
+  bool get cityWide => _cityWide;
+  SnappedLocation? get lastSnap => _lastSnap;
+
+  bool get discoveryInitialized => _discoveryInitialized;
+  bool get isLoadingShops => _isLoadingShops;
+  bool get isSearching => _isSearching;
+  List<ShopSummary> get shops => _shops;
+  String get searchQuery => _searchQuery;
+  DiscoverySearchResult? get searchResult => _searchResult;
+
+  bool get isLoadingCart => _isLoadingCart;
+  Cart? get serverCart => _serverCart;
+  List<GuestCartItem> get guestItems => List.unmodifiable(_guestItems);
+  CartConflict? get pendingConflict => _pendingConflict;
+  CartMergeResponse? get lastMergeResult => _lastMergeResult;
+
+  int get cartBadgeCount =>
+      _isAuthenticated ? (_serverCart?.items.length ?? 0) : _guestItems.length;
+
+  double get guestSubtotalPkr =>
+      _guestItems.fold(0.0, (sum, item) => sum + item.lineTotalPkr);
+
+  List<SavedAddress> get addresses => _addresses;
+  String? get selectedAddressId => _selectedAddressId;
+  bool get isSubmittingOrder => _isSubmittingOrder;
+
+  bool get isLoadingOrders => _isLoadingOrders;
+  List<OrderSummary> get activeOrders => _activeOrders;
+  List<OrderSummary> get historyOrders => _historyOrders;
+  OrderDetail? get selectedOrder => _selectedOrder;
+  String? get errorMessage => _errorMessage;
+
+  void clearError() {
+    if (_errorMessage != null) {
+      _errorMessage = null;
+      notifyListeners();
+    }
+  }
+
+  void clearLastMergeResult() {
+    _lastMergeResult = null;
+    notifyListeners();
+  }
+
+  void setAuthenticated(bool value) {
+    if (_isAuthenticated == value) return;
+    _isAuthenticated = value;
+    if (!value) {
+      _serverCart = null;
+      _addresses = const [];
+      _selectedAddressId = null;
+      _activeOrders = const [];
+      _historyOrders = const [];
+      _selectedOrder = null;
+      _pendingConflict = null;
+    }
+    notifyListeners();
+  }
+
+  String _mapApiError(ApiError err) {
+    switch (err.statusCode) {
+      case 401:
+        return 'Session expired. Please sign in again.';
+      case 403:
+        return err.message.isNotEmpty
+            ? err.message
+            : 'You do not have permission for this action.';
+      case 409:
+        return err.message.isNotEmpty
+            ? err.message
+            : 'Action conflicts with current state.';
+      case 422:
+        return err.message.isNotEmpty
+            ? err.message
+            : 'Please check your input values.';
+      default:
+        return err.message;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Discovery & Location
+  // ---------------------------------------------------------------------------
+
+  Future<void> initDiscovery() async {
+    if (_discoveryInitialized && _cities.isNotEmpty) return;
+    _discoveryInitialized = true;
+    _isLoadingShops = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _cities = await _apiClient.getCities();
+      if (_cities.isNotEmpty) {
+        _selectedCity = _cities.first;
+        _lat = _selectedCity!.centerLat;
+        _lng = _selectedCity!.centerLng;
+        _areas = await _apiClient.getCityAreas(_selectedCity!.id);
+        if (_areas.isNotEmpty) {
+          _selectedArea = _areas.first;
+          _lat = _selectedArea!.centroidLat;
+          _lng = _selectedArea!.centroidLng;
+        }
+        await _fetchShopsInternal();
+      }
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } catch (_) {
+      // Ignore network/mock errors on initial silent bootstrap.
+    } finally {
+      _isLoadingShops = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> selectCity(City city) async {
+    _selectedCity = city;
+    _selectedArea = null;
+    _areas = const [];
+    _lat = city.centerLat;
+    _lng = city.centerLng;
+    _lastSnap = null;
+    _errorMessage = null;
+    _isLoadingShops = true;
+    notifyListeners();
+
+    try {
+      _areas = await _apiClient.getCityAreas(city.id);
+      if (_areas.isNotEmpty) {
+        _selectedArea = _areas.first;
+        _lat = _selectedArea!.centroidLat;
+        _lng = _selectedArea!.centroidLng;
+      }
+      await _fetchShopsOrSearch();
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } finally {
+      _isLoadingShops = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> selectArea(Area? area) async {
+    _selectedArea = area;
+    _lastSnap = null;
+    if (area != null) {
+      _lat = area.centroidLat;
+      _lng = area.centroidLng;
+    } else if (_selectedCity != null) {
+      _lat = _selectedCity!.centerLat;
+      _lng = _selectedCity!.centerLng;
+    }
+    await refreshDiscovery();
+  }
+
+  Future<SnappedLocation?> snapManualLocation(double lat, double lng) async {
+    _errorMessage = null;
+    _isLoadingShops = true;
+    notifyListeners();
+
+    try {
+      final snap = await _apiClient.snapLocation(
+        lat: lat,
+        lng: lng,
+        cityId: _selectedCity?.id,
+      );
+      _lastSnap = snap;
+      _lat = lat;
+      _lng = lng;
+      if (snap.snapped && snap.area != null) {
+        _selectedArea = snap.area;
+      }
+      await _fetchShopsOrSearch();
+      return snap;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      return null;
+    } finally {
+      _isLoadingShops = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setFulfilmentType(String type) async {
+    if (_fulfilmentType == type) return;
+    _fulfilmentType = type;
+    await refreshDiscovery();
+  }
+
+  Future<void> setCityWide(bool value) async {
+    if (_cityWide == value) return;
+    _cityWide = value;
+    await refreshDiscovery();
+  }
+
+  Future<void> refreshDiscovery() async {
+    if (_selectedCity == null) return;
+    _isLoadingShops = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      await _fetchShopsOrSearch();
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } finally {
+      _isLoadingShops = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _fetchShopsOrSearch() async {
+    if (_searchQuery.trim().isNotEmpty) {
+      await _fetchSearchInternal(_searchQuery.trim());
+    } else {
+      await _fetchShopsInternal();
+    }
+  }
+
+  Future<void> _fetchShopsInternal() async {
+    final city = _selectedCity;
+    if (city == null) return;
+    _shops = await _apiClient.getDiscoveryShops(
+      cityId: city.id,
+      fulfilmentType: _fulfilmentType,
+      areaId: _selectedArea?.id,
+      lat: _lat,
+      lng: _lng,
+      cityWide: _cityWide,
+    );
+  }
+
+  Future<void> search(String query) async {
+    final trimmed = query.trim();
+    _searchQuery = trimmed;
+    if (trimmed.isEmpty) {
+      _searchResult = null;
+      await refreshDiscovery();
+      return;
+    }
+    if (_selectedCity == null) return;
+
+    _isSearching = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _fetchSearchInternal(trimmed);
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } finally {
+      _isSearching = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _fetchSearchInternal(String trimmed) async {
+    final city = _selectedCity;
+    if (city == null) return;
+    _searchResult = await _apiClient.searchDiscovery(
+      query: trimmed,
+      cityId: city.id,
+      fulfilmentType: _fulfilmentType,
+      areaId: _selectedArea?.id,
+      lat: _lat,
+      lng: _lng,
+      cityWide: _cityWide,
+    );
+  }
+
+  void clearSearch() {
+    _searchQuery = '';
+    _searchResult = null;
+    refreshDiscovery();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cart (Guest + Authenticated)
+  // ---------------------------------------------------------------------------
+
+  Future<void> loadCart({String? addressId}) async {
+    if (!_isAuthenticated) return;
+    _isLoadingCart = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _serverCart = await _apiClient.getCart(
+        addressId: addressId ?? _selectedAddressId,
+      );
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } finally {
+      _isLoadingCart = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> addToCart({
+    required ListingItem listing,
+    required double quantity,
+    String? shopNameEn,
+    String? shopNameUr,
+    bool confirmSellerSwitch = false,
+  }) async {
+    _errorMessage = null;
+
+    if (!_isAuthenticated) {
+      if (_guestItems.isNotEmpty &&
+          _guestItems.first.sellerId != listing.sellerId) {
+        if (!confirmSellerSwitch) {
+          _pendingConflict = CartConflict(
+            listingId: listing.id,
+            quantity: quantity,
+            fulfilmentType: _fulfilmentType,
+            message:
+                'Your cart contains items from ${_guestItems.first.shopNameEn}. Switch seller?',
+            existingSellerName: _guestItems.first.shopNameEn,
+          );
+          notifyListeners();
+          return false;
+        }
+        _guestItems.clear();
+      }
+
+      final idx = _guestItems.indexWhere((i) => i.listingId == listing.id);
+      if (idx >= 0) {
+        _guestItems[idx] = _guestItems[idx].copyWith(
+          quantity: _guestItems[idx].quantity + quantity,
+        );
+      } else {
+        _guestItems.add(
+          GuestCartItem(
+            listingId: listing.id,
+            sellerId: listing.sellerId,
+            shopNameEn: shopNameEn ?? listing.shopNameEn ?? 'Shop',
+            shopNameUr: shopNameUr ?? listing.shopNameUr ?? 'دکان',
+            titleEn: listing.titleEn,
+            titleUr: listing.titleUr,
+            unitType: listing.unitType,
+            customUnitLabel: listing.customUnitLabel,
+            unitPricePkr: listing.pricePkr,
+            quantity: quantity,
+            stockMode: listing.stockMode,
+            stockQty: listing.stockQty,
+          ),
+        );
+      }
+      _pendingConflict = null;
+      notifyListeners();
+      return true;
+    }
+
+    _isLoadingCart = true;
+    notifyListeners();
+    try {
+      _serverCart = await _apiClient.upsertCartItem(
+        listingId: listing.id,
+        quantity: quantity,
+        confirmSellerSwitch: confirmSellerSwitch,
+        fulfilmentType: _fulfilmentType,
+      );
+      _pendingConflict = null;
+      return true;
+    } on ApiError catch (err) {
+      if (err.statusCode == 409 && err.code == 'CART_SELLER_CONFLICT') {
+        _pendingConflict = CartConflict(
+          listingId: listing.id,
+          quantity: quantity,
+          fulfilmentType: _fulfilmentType,
+          message: err.message,
+          existingSellerName: _serverCart?.seller?.shopNameEn,
+        );
+      } else {
+        _errorMessage = _mapApiError(err);
+      }
+      return false;
+    } finally {
+      _isLoadingCart = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> resolveConflictAndSwitch() async {
+    final conflict = _pendingConflict;
+    if (conflict == null) return false;
+
+    if (!_isAuthenticated) {
+      // Guest cart switch handled by caller re-invoking or clearing
+      _guestItems.clear();
+      _pendingConflict = null;
+      notifyListeners();
+      return true;
+    }
+
+    _isLoadingCart = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _serverCart = await _apiClient.upsertCartItem(
+        listingId: conflict.listingId,
+        quantity: conflict.quantity,
+        confirmSellerSwitch: true,
+        fulfilmentType: conflict.fulfilmentType ?? _fulfilmentType,
+      );
+      _pendingConflict = null;
+      return true;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      return false;
+    } finally {
+      _isLoadingCart = false;
+      notifyListeners();
+    }
+  }
+
+  void dismissConflict() {
+    if (_pendingConflict != null) {
+      _pendingConflict = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> updateCartItemQuantity(String listingId, double quantity) async {
+    if (quantity <= 0) {
+      await removeCartItem(listingId);
+      return;
+    }
+    if (!_isAuthenticated) {
+      final idx = _guestItems.indexWhere((i) => i.listingId == listingId);
+      if (idx >= 0) {
+        _guestItems[idx] = _guestItems[idx].copyWith(quantity: quantity);
+        notifyListeners();
+      }
+      return;
+    }
+
+    _isLoadingCart = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _serverCart = await _apiClient.upsertCartItem(
+        listingId: listingId,
+        quantity: quantity,
+        fulfilmentType: _serverCart?.fulfilmentType ?? _fulfilmentType,
+      );
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } finally {
+      _isLoadingCart = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> removeCartItem(String listingId) async {
+    if (!_isAuthenticated) {
+      _guestItems.removeWhere((i) => i.listingId == listingId);
+      notifyListeners();
+      return;
+    }
+
+    _isLoadingCart = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _serverCart = await _apiClient.removeCartItem(listingId);
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } finally {
+      _isLoadingCart = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> clearCart() async {
+    if (!_isAuthenticated) {
+      _guestItems.clear();
+      notifyListeners();
+      return;
+    }
+
+    _isLoadingCart = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _serverCart = await _apiClient.clearCart();
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } finally {
+      _isLoadingCart = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> mergeGuestCartOnSignIn({bool confirmSellerSwitch = true}) async {
+    if (!_isAuthenticated) return;
+    if (_guestItems.isEmpty) {
+      await loadCart();
+      return;
+    }
+
+    _isLoadingCart = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final mergeItems = _guestItems
+          .map(
+            (i) => <String, dynamic>{
+              'listing_id': i.listingId,
+              'quantity': i.quantity.toStringAsFixed(3),
+            },
+          )
+          .toList();
+      final res = await _apiClient.mergeCart(
+        items: mergeItems,
+        confirmSellerSwitch: confirmSellerSwitch,
+        fulfilmentType: _fulfilmentType,
+      );
+      _serverCart = res.cart;
+      _lastMergeResult = res;
+      _guestItems.clear();
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } finally {
+      _isLoadingCart = false;
+      notifyListeners();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Addresses & Checkout
+  // ---------------------------------------------------------------------------
+
+  Future<void> loadAddresses() async {
+    if (!_isAuthenticated) return;
+    try {
+      _addresses = await _apiClient.getAddresses();
+      if (_selectedAddressId == null && _addresses.isNotEmpty) {
+        final def = _addresses.where((a) => a.isDefault).toList();
+        _selectedAddressId = def.isNotEmpty ? def.first.id : _addresses.first.id;
+      }
+      notifyListeners();
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      notifyListeners();
+    }
+  }
+
+  void selectAddress(String addressId) {
+    _selectedAddressId = addressId;
+    notifyListeners();
+    loadCart(addressId: addressId);
+  }
+
+  Future<SavedAddress?> createAddress({
+    required String cityId,
+    required String areaId,
+    required String label,
+    required String streetAddress,
+    String? landmark,
+    required double lat,
+    required double lng,
+    bool isDefault = false,
+  }) async {
+    _errorMessage = null;
+    try {
+      final created = await _apiClient.createAddress(
+        cityId: cityId,
+        areaId: areaId,
+        label: label,
+        streetAddress: streetAddress,
+        landmark: landmark,
+        lat: lat,
+        lng: lng,
+        isDefault: isDefault,
+      );
+      _addresses = [created, ..._addresses];
+      _selectedAddressId = created.id;
+      notifyListeners();
+      await loadCart(addressId: created.id);
+      return created;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<OrderDetail?> placeOrder({
+    required String contactPhone,
+    required String unavailablePref,
+    String? deliveryAddressId,
+    required String idempotencyKey,
+  }) async {
+    final cart = _serverCart;
+    if (cart == null || cart.seller == null || cart.items.isEmpty) {
+      return null;
+    }
+
+    _isSubmittingOrder = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final fulfilment = cart.fulfilmentType ?? _fulfilmentType;
+      final order = await _apiClient.createOrder(
+        sellerId: cart.seller!.id,
+        fulfilmentType: fulfilment,
+        scheduleType: 'IMMEDIATE',
+        deliveryAddressId:
+            fulfilment == 'DELIVERY' ? (deliveryAddressId ?? _selectedAddressId) : null,
+        contactPhone: contactPhone,
+        unavailablePref: unavailablePref,
+        items: cart.items
+            .map(
+              (item) => <String, dynamic>{
+                'listing_id': item.listingId,
+                'quantity': item.quantity.toStringAsFixed(3),
+              },
+            )
+            .toList(),
+        idempotencyKey: idempotencyKey,
+      );
+      _selectedOrder = order;
+      _serverCart = const Cart();
+      await loadOrders();
+      return order;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      return null;
+    } finally {
+      _isSubmittingOrder = false;
+      notifyListeners();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Orders
+  // ---------------------------------------------------------------------------
+
+  Future<void> loadOrders() async {
+    if (!_isAuthenticated) return;
+    _isLoadingOrders = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final results = await Future.wait([
+        _apiClient.getOrders(statusGroup: 'active'),
+        _apiClient.getOrders(statusGroup: 'history'),
+      ]);
+      _activeOrders = results[0];
+      _historyOrders = results[1];
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+    } finally {
+      _isLoadingOrders = false;
+      notifyListeners();
+    }
+  }
+
+  Future<OrderDetail?> loadOrderDetail(String orderId) async {
+    if (!_isAuthenticated) return null;
+    _errorMessage = null;
+    try {
+      final detail = await _apiClient.getOrderDetail(orderId);
+      _selectedOrder = detail;
+      notifyListeners();
+      return detail;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<OrderDetail?> cancelOrder(String orderId, {String? note}) async {
+    _errorMessage = null;
+    try {
+      final detail = await _apiClient.cancelOrder(orderId, note: note);
+      _selectedOrder = detail;
+      notifyListeners();
+      await loadOrders();
+      return detail;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<OrderDetail?> respondProposal(
+    String orderId, {
+    required String decision,
+    String? note,
+  }) async {
+    _errorMessage = null;
+    try {
+      final detail = await _apiClient.respondUnavailableProposal(
+        orderId,
+        decision: decision,
+        note: note,
+      );
+      _selectedOrder = detail;
+      notifyListeners();
+      await loadOrders();
+      return detail;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<OrderDetail?> confirmOrderReceived(String orderId) async {
+    _errorMessage = null;
+    try {
+      final detail = await _apiClient.confirmOrderReceived(orderId);
+      _selectedOrder = detail;
+      notifyListeners();
+      await loadOrders();
+      return detail;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      notifyListeners();
+      return null;
+    }
+  }
+}

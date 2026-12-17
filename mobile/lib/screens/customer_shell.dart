@@ -1,35 +1,63 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../state/customer_state.dart';
+import 'customer/cart_screen.dart';
+import 'customer/discovery_screen.dart';
+import 'customer/orders_screen.dart';
 
-/// Placeholder shell for Customer Mode.
-class CustomerShell extends StatelessWidget {
+/// Navigation shell for Customer Mode: Discover, Cart with badge, and Orders.
+class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
+
+  @override
+  State<CustomerShell> createState() => _CustomerShellState();
+}
+
+class _CustomerShellState extends State<CustomerShell> {
+  int _selectedIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.shopping_basket_outlined, size: 56),
-            const SizedBox(height: 16),
-            Text(
-              l10n.customerHomeTitle,
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
+    final cartCount = context.watch<CustomerState>().cartBadgeCount;
+
+    final pages = const <Widget>[
+      DiscoveryScreen(),
+      CartScreen(),
+      OrdersScreen(),
+    ];
+
+    return Column(
+      children: [
+        Expanded(child: pages[_selectedIndex]),
+        NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+          destinations: [
+            NavigationDestination(
+              key: const Key('nav_discover'),
+              icon: const Icon(Icons.storefront_outlined),
+              label: l10n.discoverTab,
             ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.customerHomeSubtitle,
-              textAlign: TextAlign.center,
+            NavigationDestination(
+              key: const Key('nav_cart'),
+              icon: Badge(
+                isLabelVisible: cartCount > 0,
+                label: Text('$cartCount'),
+                child: const Icon(Icons.shopping_cart_outlined),
+              ),
+              label: l10n.cartTab,
+            ),
+            NavigationDestination(
+              key: const Key('nav_orders'),
+              icon: const Icon(Icons.receipt_long_outlined),
+              label: l10n.ordersTab,
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
