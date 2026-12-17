@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release APKs need INTERNET declared here (debug builds add it automatically). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- DEMO ONLY: allows http:// to a PC on home Wi-Fi. Remove once the API is served over https. -->
     <application
+        android:usesCleartextTraffic="true"
         android:label="sabzi_wala"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
