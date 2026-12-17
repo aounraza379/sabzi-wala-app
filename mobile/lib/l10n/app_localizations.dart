@@ -409,6 +409,534 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get unexpectedError;
+
+  /// No description provided for @discoverTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover'**
+  String get discoverTab;
+
+  /// No description provided for @cartTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Cart'**
+  String get cartTab;
+
+  /// No description provided for @ordersTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders'**
+  String get ordersTab;
+
+  /// No description provided for @cityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get cityLabel;
+
+  /// No description provided for @areaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get areaLabel;
+
+  /// No description provided for @allAreasLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'All Areas'**
+  String get allAreasLabel;
+
+  /// No description provided for @deliveryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get deliveryLabel;
+
+  /// No description provided for @pickupLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup'**
+  String get pickupLabel;
+
+  /// No description provided for @cityWideLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'City-wide'**
+  String get cityWideLabel;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search shops, sabzi, aloo, pyaz...'**
+  String get searchHint;
+
+  /// No description provided for @manualLocationButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Lat/Lng'**
+  String get manualLocationButton;
+
+  /// No description provided for @latitudeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Latitude'**
+  String get latitudeLabel;
+
+  /// No description provided for @longitudeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Longitude'**
+  String get longitudeLabel;
+
+  /// No description provided for @snapLocationButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap Location'**
+  String get snapLocationButton;
+
+  /// No description provided for @snappedToArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapped to {area}'**
+  String snappedToArea(String area);
+
+  /// No description provided for @outsideThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside delivery zone threshold'**
+  String get outsideThreshold;
+
+  /// No description provided for @openBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get openBadge;
+
+  /// No description provided for @closedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get closedBadge;
+
+  /// No description provided for @kmAway.
+  ///
+  /// In en, this message translates to:
+  /// **'{km} km'**
+  String kmAway(String km);
+
+  /// No description provided for @deliveryFeeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery: {fee}'**
+  String deliveryFeeLabel(String fee);
+
+  /// No description provided for @freeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get freeLabel;
+
+  /// No description provided for @minOrderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Min order: {amount}'**
+  String minOrderLabel(String amount);
+
+  /// No description provided for @noShopsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No shops found for your location and filter.'**
+  String get noShopsFound;
+
+  /// No description provided for @shopsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shops'**
+  String get shopsSectionTitle;
+
+  /// No description provided for @productsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Products'**
+  String get productsSectionTitle;
+
+  /// No description provided for @comparePricesButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare Prices'**
+  String get comparePricesButton;
+
+  /// No description provided for @listingsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get listingsTab;
+
+  /// No description provided for @reviewsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews'**
+  String get reviewsTab;
+
+  /// No description provided for @addToCartButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get addToCartButton;
+
+  /// No description provided for @addedToCart.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to cart'**
+  String get addedToCart;
+
+  /// No description provided for @outOfStockBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get outOfStockBadge;
+
+  /// No description provided for @limitedStockLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock: {qty}'**
+  String limitedStockLabel(String qty);
+
+  /// No description provided for @noListingsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No items available in this shop.'**
+  String get noListingsFound;
+
+  /// No description provided for @noReviewsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews yet.'**
+  String get noReviewsFound;
+
+  /// No description provided for @priceCompareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Price Comparison'**
+  String get priceCompareTitle;
+
+  /// No description provided for @perUnitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} / {unit}'**
+  String perUnitLabel(String price, String unit);
+
+  /// No description provided for @cartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Cart'**
+  String get cartTitle;
+
+  /// No description provided for @emptyCartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your cart is empty'**
+  String get emptyCartTitle;
+
+  /// No description provided for @emptyCartSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add fresh vegetables from nearby shops to get started.'**
+  String get emptyCartSubtitle;
+
+  /// No description provided for @clearCartButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Cart'**
+  String get clearCartButton;
+
+  /// No description provided for @sellerSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Seller?'**
+  String get sellerSwitchTitle;
+
+  /// No description provided for @sellerSwitchMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your cart already has items from another shop. Replace cart with this item?'**
+  String get sellerSwitchMessage;
+
+  /// No description provided for @switchSellerConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace Cart'**
+  String get switchSellerConfirm;
+
+  /// No description provided for @cancelButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancelButton;
+
+  /// No description provided for @guestCheckoutPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to save your cart and place a Cash on Delivery order.'**
+  String get guestCheckoutPrompt;
+
+  /// No description provided for @signInToCheckout.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In to Checkout'**
+  String get signInToCheckout;
+
+  /// No description provided for @proceedToCheckout.
+  ///
+  /// In en, this message translates to:
+  /// **'Proceed to Checkout'**
+  String get proceedToCheckout;
+
+  /// No description provided for @subtotalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Items Subtotal'**
+  String get subtotalLabel;
+
+  /// No description provided for @platformFeeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform Fee'**
+  String get platformFeeLabel;
+
+  /// No description provided for @estimatedTotalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated Total'**
+  String get estimatedTotalLabel;
+
+  /// No description provided for @minOrderNotMet.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum order amount not met.'**
+  String get minOrderNotMet;
+
+  /// No description provided for @unavailableItemsInCart.
+  ///
+  /// In en, this message translates to:
+  /// **'Some items in your cart are currently unavailable.'**
+  String get unavailableItemsInCart;
+
+  /// No description provided for @cartMergeWarningsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cart updated after sign-in'**
+  String get cartMergeWarningsTitle;
+
+  /// No description provided for @checkoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Checkout (COD)'**
+  String get checkoutTitle;
+
+  /// No description provided for @deliveryAddressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery Address'**
+  String get deliveryAddressTitle;
+
+  /// No description provided for @addAddressButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Address'**
+  String get addAddressButton;
+
+  /// No description provided for @addressLabelField.
+  ///
+  /// In en, this message translates to:
+  /// **'Label (e.g. Home)'**
+  String get addressLabelField;
+
+  /// No description provided for @streetAddressField.
+  ///
+  /// In en, this message translates to:
+  /// **'Street Address'**
+  String get streetAddressField;
+
+  /// No description provided for @landmarkField.
+  ///
+  /// In en, this message translates to:
+  /// **'Landmark (optional)'**
+  String get landmarkField;
+
+  /// No description provided for @saveAddressButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Address'**
+  String get saveAddressButton;
+
+  /// No description provided for @contactPhoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact Phone (Pakistan)'**
+  String get contactPhoneLabel;
+
+  /// No description provided for @phoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'03001234567 or +923001234567'**
+  String get phoneHint;
+
+  /// No description provided for @invalidPhoneError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Pakistani mobile number (03XXXXXXXXX or +923XXXXXXXXX).'**
+  String get invalidPhoneError;
+
+  /// No description provided for @unavailablePrefTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'If an item is unavailable'**
+  String get unavailablePrefTitle;
+
+  /// No description provided for @prefAskMeFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask me first'**
+  String get prefAskMeFirst;
+
+  /// No description provided for @prefRemoveRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove & deliver rest'**
+  String get prefRemoveRest;
+
+  /// No description provided for @prefCancelOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel entire order'**
+  String get prefCancelOrder;
+
+  /// No description provided for @codSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash on Delivery Summary'**
+  String get codSummaryTitle;
+
+  /// No description provided for @placeOrderButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Place COD Order'**
+  String get placeOrderButton;
+
+  /// No description provided for @orderPlacedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Order placed successfully!'**
+  String get orderPlacedSuccess;
+
+  /// No description provided for @selectAddressError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select or add a delivery address.'**
+  String get selectAddressError;
+
+  /// No description provided for @activeOrdersTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get activeOrdersTab;
+
+  /// No description provided for @orderHistoryTab.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get orderHistoryTab;
+
+  /// No description provided for @noOrdersFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No orders found.'**
+  String get noOrdersFound;
+
+  /// No description provided for @orderStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Order'**
+  String get orderStatusLabel;
+
+  /// No description provided for @paymentStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get paymentStatusLabel;
+
+  /// No description provided for @deliveryStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get deliveryStatusLabel;
+
+  /// No description provided for @orderItemsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Order Items'**
+  String get orderItemsTitle;
+
+  /// No description provided for @statusTimelineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Status Timeline'**
+  String get statusTimelineTitle;
+
+  /// No description provided for @maskedPhoneNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact number masked until active fulfilment'**
+  String get maskedPhoneNotice;
+
+  /// No description provided for @cancelOrderButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Order'**
+  String get cancelOrderButton;
+
+  /// No description provided for @confirmCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Order?'**
+  String get confirmCancelTitle;
+
+  /// No description provided for @cancelNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional reason'**
+  String get cancelNoteHint;
+
+  /// No description provided for @confirmReceivedButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Received'**
+  String get confirmReceivedButton;
+
+  /// No description provided for @proposalPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Seller Change Proposal (OP-05)'**
+  String get proposalPendingTitle;
+
+  /// No description provided for @approveProposalButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get approveProposalButton;
+
+  /// No description provided for @rejectProposalButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get rejectProposalButton;
+
+  /// No description provided for @pickupCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup Code'**
+  String get pickupCodeLabel;
 }
 
 class _AppLocalizationsDelegate
