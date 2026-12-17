@@ -937,6 +937,588 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pickup Code'**
   String get pickupCodeLabel;
+
+  /// No description provided for @sellerTabOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders'**
+  String get sellerTabOrders;
+
+  /// No description provided for @sellerTabCatalogue.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalogue'**
+  String get sellerTabCatalogue;
+
+  /// No description provided for @sellerTabSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop Setup'**
+  String get sellerTabSetup;
+
+  /// No description provided for @sellerAdditionalDocsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification Pending'**
+  String get sellerAdditionalDocsTitle;
+
+  /// No description provided for @sellerAdditionalDocsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shop application is under review. You can upload additional verification documents if needed.'**
+  String get sellerAdditionalDocsSubtitle;
+
+  /// No description provided for @sellerSubmitAdditionalDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Additional Documents'**
+  String get sellerSubmitAdditionalDocs;
+
+  /// No description provided for @sellerCityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get sellerCityLabel;
+
+  /// No description provided for @sellerAreaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get sellerAreaLabel;
+
+  /// No description provided for @sellerShopNameEnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop Name (English)'**
+  String get sellerShopNameEnLabel;
+
+  /// No description provided for @sellerShopNameUrLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop Name (Urdu)'**
+  String get sellerShopNameUrLabel;
+
+  /// No description provided for @sellerOwnerNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner Full Name'**
+  String get sellerOwnerNameLabel;
+
+  /// No description provided for @sellerContactPhoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact Phone'**
+  String get sellerContactPhoneLabel;
+
+  /// No description provided for @sellerShopAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop Address'**
+  String get sellerShopAddressLabel;
+
+  /// No description provided for @sellerLatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Latitude'**
+  String get sellerLatLabel;
+
+  /// No description provided for @sellerLngLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Longitude'**
+  String get sellerLngLabel;
+
+  /// No description provided for @sellerPickupEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup Enabled'**
+  String get sellerPickupEnabled;
+
+  /// No description provided for @sellerDeliveryEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery Enabled'**
+  String get sellerDeliveryEnabled;
+
+  /// No description provided for @sellerMaxRadiusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Max Delivery Radius (km)'**
+  String get sellerMaxRadiusLabel;
+
+  /// No description provided for @sellerDefaultDeliveryFeeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Delivery Fee (PKR)'**
+  String get sellerDefaultDeliveryFeeLabel;
+
+  /// No description provided for @sellerMinOrderAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Min Order Amount (PKR)'**
+  String get sellerMinOrderAmountLabel;
+
+  /// No description provided for @sellerRequestReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes / Request Reason (optional)'**
+  String get sellerRequestReasonLabel;
+
+  /// No description provided for @sellerUploadDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Document'**
+  String get sellerUploadDocument;
+
+  /// No description provided for @sellerDocTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Document Type'**
+  String get sellerDocTypeLabel;
+
+  /// No description provided for @sellerUploadedDocsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} document(s) uploaded'**
+  String sellerUploadedDocsCount(int count);
+
+  /// No description provided for @sellerSubmitOnboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Shop Application'**
+  String get sellerSubmitOnboarding;
+
+  /// No description provided for @sellerOnboardingSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Application submitted! Verification is pending.'**
+  String get sellerOnboardingSubmitted;
+
+  /// No description provided for @sellerAdditionalDocsSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional documents submitted.'**
+  String get sellerAdditionalDocsSubmitted;
+
+  /// No description provided for @sellerNeedAtLeastOneDoc.
+  ///
+  /// In en, this message translates to:
+  /// **'Please upload at least one verification document.'**
+  String get sellerNeedAtLeastOneDoc;
+
+  /// No description provided for @sellerSaveProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Shop Profile'**
+  String get sellerSaveProfile;
+
+  /// No description provided for @sellerProfileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop profile saved.'**
+  String get sellerProfileSaved;
+
+  /// No description provided for @sellerAvailabilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop Availability'**
+  String get sellerAvailabilityTitle;
+
+  /// No description provided for @sellerManuallyOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop Manually Open'**
+  String get sellerManuallyOpen;
+
+  /// No description provided for @sellerTempClosedUntilLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Temp Closed Reason'**
+  String get sellerTempClosedUntilLabel;
+
+  /// No description provided for @sellerCloseFor2Hours.
+  ///
+  /// In en, this message translates to:
+  /// **'Temp Close (2h)'**
+  String get sellerCloseFor2Hours;
+
+  /// No description provided for @sellerClearTempClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen Now'**
+  String get sellerClearTempClose;
+
+  /// No description provided for @sellerVacationStartLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vacation Start (YYYY-MM-DD)'**
+  String get sellerVacationStartLabel;
+
+  /// No description provided for @sellerVacationEndLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vacation End (YYYY-MM-DD)'**
+  String get sellerVacationEndLabel;
+
+  /// No description provided for @sellerSaveAvailability.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Availability'**
+  String get sellerSaveAvailability;
+
+  /// No description provided for @sellerOpeningHoursTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening Hours'**
+  String get sellerOpeningHoursTitle;
+
+  /// No description provided for @sellerSaveOpeningHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Opening Hours'**
+  String get sellerSaveOpeningHours;
+
+  /// No description provided for @sellerAddSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Slot'**
+  String get sellerAddSlot;
+
+  /// No description provided for @sellerServiceAreasTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Service Areas'**
+  String get sellerServiceAreasTitle;
+
+  /// No description provided for @sellerSaveServiceAreas.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Service Areas'**
+  String get sellerSaveServiceAreas;
+
+  /// No description provided for @sellerFeeOverrideLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fee Override (PKR)'**
+  String get sellerFeeOverrideLabel;
+
+  /// No description provided for @sellerCategoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop Categories'**
+  String get sellerCategoriesTitle;
+
+  /// No description provided for @sellerAddCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Category'**
+  String get sellerAddCategory;
+
+  /// No description provided for @sellerCategoryNameEn.
+  ///
+  /// In en, this message translates to:
+  /// **'Category Name (EN)'**
+  String get sellerCategoryNameEn;
+
+  /// No description provided for @sellerCategoryNameUr.
+  ///
+  /// In en, this message translates to:
+  /// **'Category Name (UR)'**
+  String get sellerCategoryNameUr;
+
+  /// No description provided for @sellerGlobalProductsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Product Catalogue'**
+  String get sellerGlobalProductsTitle;
+
+  /// No description provided for @sellerSearchGlobalProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'Search global products...'**
+  String get sellerSearchGlobalProducts;
+
+  /// No description provided for @sellerImportProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get sellerImportProduct;
+
+  /// No description provided for @sellerSuggestGlobalProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest New Product'**
+  String get sellerSuggestGlobalProduct;
+
+  /// No description provided for @sellerListingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Listings'**
+  String get sellerListingsTitle;
+
+  /// No description provided for @sellerAddListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Listing'**
+  String get sellerAddListing;
+
+  /// No description provided for @sellerTitleEnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title (EN)'**
+  String get sellerTitleEnLabel;
+
+  /// No description provided for @sellerTitleUrLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title (UR)'**
+  String get sellerTitleUrLabel;
+
+  /// No description provided for @sellerPricePkrLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Price (PKR)'**
+  String get sellerPricePkrLabel;
+
+  /// No description provided for @sellerUnitTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit Type'**
+  String get sellerUnitTypeLabel;
+
+  /// No description provided for @sellerCustomUnitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Unit Label'**
+  String get sellerCustomUnitLabel;
+
+  /// No description provided for @sellerStockModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock Mode'**
+  String get sellerStockModeLabel;
+
+  /// No description provided for @sellerStockQtyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock Quantity'**
+  String get sellerStockQtyLabel;
+
+  /// No description provided for @sellerAvailableToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Available for Sale'**
+  String get sellerAvailableToggle;
+
+  /// No description provided for @sellerAcknowledgeUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update from Global'**
+  String get sellerAcknowledgeUpdate;
+
+  /// No description provided for @sellerUnresolvedReservationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot Change Stock Mode'**
+  String get sellerUnresolvedReservationsTitle;
+
+  /// No description provided for @sellerUnresolvedReservationsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This listing has active order reservations. Complete or resolve pending orders before switching between NUMERICAL and TOGGLE stock mode.'**
+  String get sellerUnresolvedReservationsBody;
+
+  /// No description provided for @sellerOrderTabNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get sellerOrderTabNew;
+
+  /// No description provided for @sellerOrderTabPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get sellerOrderTabPreparing;
+
+  /// No description provided for @sellerOrderTabDispatchReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready / Out'**
+  String get sellerOrderTabDispatchReady;
+
+  /// No description provided for @sellerOrderTabCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get sellerOrderTabCompleted;
+
+  /// No description provided for @sellerOrderTabCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get sellerOrderTabCancelled;
+
+  /// No description provided for @sellerNoOrdersInTab.
+  ///
+  /// In en, this message translates to:
+  /// **'No orders in this tab.'**
+  String get sellerNoOrdersInTab;
+
+  /// No description provided for @sellerAcceptOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept Order'**
+  String get sellerAcceptOrder;
+
+  /// No description provided for @sellerRejectOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject Order'**
+  String get sellerRejectOrder;
+
+  /// No description provided for @sellerEtaMinutesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'ETA (minutes, optional)'**
+  String get sellerEtaMinutesLabel;
+
+  /// No description provided for @sellerRejectReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection Reason'**
+  String get sellerRejectReasonLabel;
+
+  /// No description provided for @sellerStartPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Preparing'**
+  String get sellerStartPreparing;
+
+  /// No description provided for @sellerReadyForPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for Pickup'**
+  String get sellerReadyForPickup;
+
+  /// No description provided for @sellerDispatchOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispatch Order'**
+  String get sellerDispatchOrder;
+
+  /// No description provided for @sellerRevisedEtaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Revised ETA (minutes, optional)'**
+  String get sellerRevisedEtaLabel;
+
+  /// No description provided for @sellerPrepCancelRespondTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer Cancellation Request'**
+  String get sellerPrepCancelRespondTitle;
+
+  /// No description provided for @sellerAcceptCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept Cancel'**
+  String get sellerAcceptCancel;
+
+  /// No description provided for @sellerRejectCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject Cancel'**
+  String get sellerRejectCancel;
+
+  /// No description provided for @sellerEmergencyCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency Cancel'**
+  String get sellerEmergencyCancel;
+
+  /// No description provided for @sellerUnavailableItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Unavailable Items'**
+  String get sellerUnavailableItems;
+
+  /// No description provided for @sellerHandoverSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Handover & COD Check'**
+  String get sellerHandoverSectionTitle;
+
+  /// No description provided for @sellerCashReceivedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash Received'**
+  String get sellerCashReceivedLabel;
+
+  /// No description provided for @sellerCollectedCashLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected Cash (PKR)'**
+  String get sellerCollectedCashLabel;
+
+  /// No description provided for @sellerDiscrepancyNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Discrepancy Note (if short/over)'**
+  String get sellerDiscrepancyNoteLabel;
+
+  /// No description provided for @sellerConfirmHandover.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete Handover'**
+  String get sellerConfirmHandover;
+
+  /// No description provided for @sellerFailedHandover.
+  ///
+  /// In en, this message translates to:
+  /// **'Report Failed Handover'**
+  String get sellerFailedHandover;
+
+  /// No description provided for @sellerFailedReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Failure Reason'**
+  String get sellerFailedReasonLabel;
+
+  /// No description provided for @sellerRestoreStockToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Stock'**
+  String get sellerRestoreStockToggle;
+
+  /// No description provided for @sellerNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get sellerNoteLabel;
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
+  /// No description provided for @commonSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get commonSave;
+
+  /// No description provided for @commonClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get commonClose;
+
+  /// No description provided for @commonFieldRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get commonFieldRequired;
 }
 
 class _AppLocalizationsDelegate

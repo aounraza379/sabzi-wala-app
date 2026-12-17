@@ -2,12 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/auth_me.dart';
+import 'seller_catalogue_screen.dart';
+import 'seller_onboarding_screen.dart';
+import 'seller_orders_screen.dart';
+import 'seller_setup_screen.dart';
 
 /// Role and `seller_status`-gated shell for Seller Mode.
 class SellerShell extends StatelessWidget {
-  const SellerShell({super.key, required this.sellerStatus});
+  const SellerShell({
+    super.key,
+    required this.sellerStatus,
+    this.docPicker,
+  });
 
   final SellerStatus sellerStatus;
+  final SellerDocPicker? docPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -15,24 +24,14 @@ class SellerShell extends StatelessWidget {
 
     switch (sellerStatus) {
       case SellerStatus.none:
-        return _SellerStatusCard(
+        return SellerOnboardingScreen(
           key: const Key('seller_status_none'),
-          icon: Icons.add_business_outlined,
-          title: l10n.sellerOnboardingTitle,
-          subtitle: l10n.sellerOnboardingSubtitle,
-          actionLabel: l10n.sellerStartOnboarding,
-          onAction: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.sellerOnboardingTitle)),
-            );
-          },
+          docPicker: docPicker,
         );
       case SellerStatus.pendingVerification:
-        return _SellerStatusCard(
+        return SellerAdditionalDocsScreen(
           key: const Key('seller_status_pending'),
-          icon: Icons.hourglass_top_outlined,
-          title: l10n.sellerPendingTitle,
-          subtitle: l10n.sellerPendingSubtitle,
+          docPicker: docPicker,
         );
       case SellerStatus.onHold:
         return _SellerStatusCard(
@@ -49,13 +48,59 @@ class SellerShell extends StatelessWidget {
           subtitle: l10n.sellerSuspendedSubtitle,
         );
       case SellerStatus.verifiedActive:
-        return _SellerStatusCard(
-          key: const Key('seller_status_verified_active'),
-          icon: Icons.store_outlined,
-          title: l10n.sellerHomeTitle,
-          subtitle: l10n.sellerHomeSubtitle,
+        return const _VerifiedSellerWorkspace(
+          key: Key('seller_status_verified_active'),
         );
     }
+  }
+}
+
+class _VerifiedSellerWorkspace extends StatefulWidget {
+  const _VerifiedSellerWorkspace({super.key});
+
+  @override
+  State<_VerifiedSellerWorkspace> createState() =>
+      _VerifiedSellerWorkspaceState();
+}
+
+class _VerifiedSellerWorkspaceState extends State<_VerifiedSellerWorkspace> {
+  int _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final pages = const [
+      SellerOrdersScreen(),
+      SellerCatalogueScreen(),
+      SellerSetupScreen(),
+    ];
+
+    return Column(
+      children: [
+        Expanded(child: pages[_selectedIndex]),
+        NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+          destinations: [
+            NavigationDestination(
+              key: const Key('seller_nav_orders'),
+              icon: const Icon(Icons.receipt_long_outlined),
+              label: l10n.sellerTabOrders,
+            ),
+            NavigationDestination(
+              key: const Key('seller_nav_catalogue'),
+              icon: const Icon(Icons.inventory_2_outlined),
+              label: l10n.sellerTabCatalogue,
+            ),
+            NavigationDestination(
+              key: const Key('seller_nav_setup'),
+              icon: const Icon(Icons.storefront_outlined),
+              label: l10n.sellerTabSetup,
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
@@ -65,15 +110,11 @@ class _SellerStatusCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
-    this.actionLabel,
-    this.onAction,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
-  final String? actionLabel;
-  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -95,13 +136,6 @@ class _SellerStatusCard extends StatelessWidget {
               subtitle,
               textAlign: TextAlign.center,
             ),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: onAction,
-                child: Text(actionLabel!),
-              ),
-            ],
           ],
         ),
       ),

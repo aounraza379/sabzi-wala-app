@@ -460,4 +460,301 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pickupCodeLabel => 'Pickup Code';
+
+  @override
+  String get sellerTabOrders => 'Orders';
+
+  @override
+  String get sellerTabCatalogue => 'Catalogue';
+
+  @override
+  String get sellerTabSetup => 'Shop Setup';
+
+  @override
+  String get sellerAdditionalDocsTitle => 'Verification Pending';
+
+  @override
+  String get sellerAdditionalDocsSubtitle =>
+      'Your shop application is under review. You can upload additional verification documents if needed.';
+
+  @override
+  String get sellerSubmitAdditionalDocs => 'Submit Additional Documents';
+
+  @override
+  String get sellerCityLabel => 'City';
+
+  @override
+  String get sellerAreaLabel => 'Area';
+
+  @override
+  String get sellerShopNameEnLabel => 'Shop Name (English)';
+
+  @override
+  String get sellerShopNameUrLabel => 'Shop Name (Urdu)';
+
+  @override
+  String get sellerOwnerNameLabel => 'Owner Full Name';
+
+  @override
+  String get sellerContactPhoneLabel => 'Contact Phone';
+
+  @override
+  String get sellerShopAddressLabel => 'Shop Address';
+
+  @override
+  String get sellerLatLabel => 'Latitude';
+
+  @override
+  String get sellerLngLabel => 'Longitude';
+
+  @override
+  String get sellerPickupEnabled => 'Pickup Enabled';
+
+  @override
+  String get sellerDeliveryEnabled => 'Delivery Enabled';
+
+  @override
+  String get sellerMaxRadiusLabel => 'Max Delivery Radius (km)';
+
+  @override
+  String get sellerDefaultDeliveryFeeLabel => 'Default Delivery Fee (PKR)';
+
+  @override
+  String get sellerMinOrderAmountLabel => 'Min Order Amount (PKR)';
+
+  @override
+  String get sellerRequestReasonLabel => 'Notes / Request Reason (optional)';
+
+  @override
+  String get sellerUploadDocument => 'Add Document';
+
+  @override
+  String get sellerDocTypeLabel => 'Document Type';
+
+  @override
+  String sellerUploadedDocsCount(int count) {
+    return '$count document(s) uploaded';
+  }
+
+  @override
+  String get sellerSubmitOnboarding => 'Submit Shop Application';
+
+  @override
+  String get sellerOnboardingSubmitted =>
+      'Application submitted! Verification is pending.';
+
+  @override
+  String get sellerAdditionalDocsSubmitted => 'Additional documents submitted.';
+
+  @override
+  String get sellerNeedAtLeastOneDoc =>
+      'Please upload at least one verification document.';
+
+  @override
+  String get sellerSaveProfile => 'Save Shop Profile';
+
+  @override
+  String get sellerProfileSaved => 'Shop profile saved.';
+
+  @override
+  String get sellerAvailabilityTitle => 'Shop Availability';
+
+  @override
+  String get sellerManuallyOpen => 'Shop Manually Open';
+
+  @override
+  String get sellerTempClosedUntilLabel => 'Temp Closed Reason';
+
+  @override
+  String get sellerCloseFor2Hours => 'Temp Close (2h)';
+
+  @override
+  String get sellerClearTempClose => 'Reopen Now';
+
+  @override
+  String get sellerVacationStartLabel => 'Vacation Start (YYYY-MM-DD)';
+
+  @override
+  String get sellerVacationEndLabel => 'Vacation End (YYYY-MM-DD)';
+
+  @override
+  String get sellerSaveAvailability => 'Save Availability';
+
+  @override
+  String get sellerOpeningHoursTitle => 'Opening Hours';
+
+  @override
+  String get sellerSaveOpeningHours => 'Save Opening Hours';
+
+  @override
+  String get sellerAddSlot => 'Add Slot';
+
+  @override
+  String get sellerServiceAreasTitle => 'Service Areas';
+
+  @override
+  String get sellerSaveServiceAreas => 'Save Service Areas';
+
+  @override
+  String get sellerFeeOverrideLabel => 'Fee Override (PKR)';
+
+  @override
+  String get sellerCategoriesTitle => 'Shop Categories';
+
+  @override
+  String get sellerAddCategory => 'Add Category';
+
+  @override
+  String get sellerCategoryNameEn => 'Category Name (EN)';
+
+  @override
+  String get sellerCategoryNameUr => 'Category Name (UR)';
+
+  @override
+  String get sellerGlobalProductsTitle => 'Global Product Catalogue';
+
+  @override
+  String get sellerSearchGlobalProducts => 'Search global products...';
+
+  @override
+  String get sellerImportProduct => 'Import';
+
+  @override
+  String get sellerSuggestGlobalProduct => 'Suggest New Product';
+
+  @override
+  String get sellerListingsTitle => 'My Listings';
+
+  @override
+  String get sellerAddListing => 'Add Listing';
+
+  @override
+  String get sellerTitleEnLabel => 'Title (EN)';
+
+  @override
+  String get sellerTitleUrLabel => 'Title (UR)';
+
+  @override
+  String get sellerPricePkrLabel => 'Price (PKR)';
+
+  @override
+  String get sellerUnitTypeLabel => 'Unit Type';
+
+  @override
+  String get sellerCustomUnitLabel => 'Custom Unit Label';
+
+  @override
+  String get sellerStockModeLabel => 'Stock Mode';
+
+  @override
+  String get sellerStockQtyLabel => 'Stock Quantity';
+
+  @override
+  String get sellerAvailableToggle => 'Available for Sale';
+
+  @override
+  String get sellerAcknowledgeUpdate => 'Update from Global';
+
+  @override
+  String get sellerUnresolvedReservationsTitle => 'Cannot Change Stock Mode';
+
+  @override
+  String get sellerUnresolvedReservationsBody =>
+      'This listing has active order reservations. Complete or resolve pending orders before switching between NUMERICAL and TOGGLE stock mode.';
+
+  @override
+  String get sellerOrderTabNew => 'New';
+
+  @override
+  String get sellerOrderTabPreparing => 'Preparing';
+
+  @override
+  String get sellerOrderTabDispatchReady => 'Ready / Out';
+
+  @override
+  String get sellerOrderTabCompleted => 'Completed';
+
+  @override
+  String get sellerOrderTabCancelled => 'Cancelled';
+
+  @override
+  String get sellerNoOrdersInTab => 'No orders in this tab.';
+
+  @override
+  String get sellerAcceptOrder => 'Accept Order';
+
+  @override
+  String get sellerRejectOrder => 'Reject Order';
+
+  @override
+  String get sellerEtaMinutesLabel => 'ETA (minutes, optional)';
+
+  @override
+  String get sellerRejectReasonLabel => 'Rejection Reason';
+
+  @override
+  String get sellerStartPreparing => 'Start Preparing';
+
+  @override
+  String get sellerReadyForPickup => 'Ready for Pickup';
+
+  @override
+  String get sellerDispatchOrder => 'Dispatch Order';
+
+  @override
+  String get sellerRevisedEtaLabel => 'Revised ETA (minutes, optional)';
+
+  @override
+  String get sellerPrepCancelRespondTitle => 'Customer Cancellation Request';
+
+  @override
+  String get sellerAcceptCancel => 'Accept Cancel';
+
+  @override
+  String get sellerRejectCancel => 'Reject Cancel';
+
+  @override
+  String get sellerEmergencyCancel => 'Emergency Cancel';
+
+  @override
+  String get sellerUnavailableItems => 'Mark Unavailable Items';
+
+  @override
+  String get sellerHandoverSectionTitle => 'Handover & COD Check';
+
+  @override
+  String get sellerCashReceivedLabel => 'Cash Received';
+
+  @override
+  String get sellerCollectedCashLabel => 'Collected Cash (PKR)';
+
+  @override
+  String get sellerDiscrepancyNoteLabel => 'Discrepancy Note (if short/over)';
+
+  @override
+  String get sellerConfirmHandover => 'Complete Handover';
+
+  @override
+  String get sellerFailedHandover => 'Report Failed Handover';
+
+  @override
+  String get sellerFailedReasonLabel => 'Failure Reason';
+
+  @override
+  String get sellerRestoreStockToggle => 'Restore Stock';
+
+  @override
+  String get sellerNoteLabel => 'Note';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonSave => 'Save';
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get commonFieldRequired => 'Required';
 }

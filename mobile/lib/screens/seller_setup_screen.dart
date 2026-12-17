@@ -1,0 +1,512 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../l10n/app_localizations.dart';
+import '../models/seller.dart';
+import '../state/seller_state.dart';
+
+const List<String> _dayNames = [
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+];
+
+/// Shop setup screen for `SellerStatus.verifiedActive`:
+/// profile editor, availability toggles, 7-day opening hours, and service areas.
+class SellerSetupScreen extends StatefulWidget {
+  const SellerSetupScreen({super.key});
+
+  @override
+  State<SellerSetupScreen> createState() => _SellerSetupScreenState();
+}
+
+class _SellerSetupScreenState extends State<SellerSetupScreen> {
+  final _shopNameEnCtrl = TextEditingController();
+  final _shopNameUrCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _deliveryFeeCtrl = TextEditingController();
+  final _radiusCtrl = TextEditingController();
+  final _minOrderCtrl = TextEditingController();
+  final _tempReasonCtrl = TextEditingController();
+  final _vacStartCtrl = TextEditingController();
+  final _vacEndCtrl = TextEditingController();
+
+  bool _pickupEnabled = true;
+  bool _deliveryEnabled = true;
+  bool _isManuallyOpen = true;
+  List<SellerOpeningHour> _slots = [];
+  final Map<String, TextEditingController> _areaFeeCtrls = {};
+  final Set<String> _selectedAreaIds = {};
+  String? _hydratedProfileId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<SellerState>().loadProfile();
+    });
+  }
+
+  @override
+  void dispose() {
+    _shopNameEnCtrl.dispose();
+    _shopNameUrCtrl.dispose();
+    _phoneCtrl.dispose();
+    _deliveryFeeCtrl.dispose();
+    _radiusCtrl.dispose();
+    _minOrderCtrl.dispose();
+    _tempReasonCtrl.dispose();
+    _vacStartCtrl.dispose();
+    _vacEndCtrl.dispose();
+    for (final ctrl in _areaFeeCtrls.values) {
+      ctrl.dispose();
+    }
+    super.dispose();
+  }
+
+  void _hydrateFromProfile(SellerProfile profile) {
+    final key = '${profile.sellerId}:${profile.updatedAt.toIso8601String()}';
+    if (_hydratedProfileId == key) return;
+    _hydratedProfileId = key;
+
+    _shopNameEnCtrl.text = profile.shopNameEn;
+    _shopNameUrCtrl.text = profile.shopNameUr;
+    _phoneCtrl.text = profile.contactPhone ?? '';
+    _deliveryFeeCtrl.text = profile.defaultDeliveryFeePkr.toStringAsFixed(0);
+    _radiusCtrl.text = profile.maxDeliveryRadiusKm?.toStringAsFixed(1) ?? '';
+    _minOrderCtrl.text = profile.minOrderAmountPkr?.toStringAsFixed(0) ?? '';
+    _pickupEnabled = profile.pickupEnabled;
+    _deliveryEnabled = profile.deliveryEnabled;
+
+    _isManuallyOpen = profile.availability.isManuallyOpen;
+    _tempReasonCtrl.text = profile.availability.tempCloseReason ?? '';
+    _vacStartCtrl.text = profile.availability.vacationStartDate ?? '';
+    _vacEndCtrl.text = profile.availability.vacationEndDate ?? '';
+
+    _slots = List<SellerOpeningHour>.from(profile.openingHours);
+    _selectedAreaIds
+      ..clear()
+      ..addAll(profile.serviceAreas.map((a) => a.areaId));
+    for (final sa in profile.serviceAreas) {
+      _areaFeeCtrls.putIfAbsent(sa.areaId, TextEditingController.new).text =
+          sa.deliveryFeeOverridePkr?.toStringAsFixed(0) ?? '';
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    final l10n = AppLocalizations.of(context);
+    final sellerState = context.read<SellerState>();
+    final ok = await sellerState.updateProfile(
+      shopNameEn: _shopNameEnCtrl.text.trim(),
+      shopNameUr: _shopNameUrCtrl.text.trim(),
+      contactPhone: _phoneCtrl.text.trim(),
+      pickupEnabled: _pickupEnabled,
+      deliveryEnabled: _deliveryEnabled,
+      defaultDeliveryFeePkr: double.tryParse(_deliveryFeeCtrl.text.trim()),
+      maxDeliveryRadiusKm: double.tryParse(_radiusCtrl.text.trim()),
+      minOrderAmountPkr: double.tryParse(_minOrderCtrl.text.trim()),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? l10n.sellerProfileSaved
+              : (sellerState.errorMessage ?? 'Failed to save profile.'),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveAvailability({bool? tempClose2h, bool clearTemp = false}) async {
+    final sellerState = context.read<SellerState>();
+    final ok = await sellerState.updateAvailability(
+      isManuallyOpen: _isManuallyOpen,
+      tempClosedUntil: tempClose2h == true
+          ? DateTime.now().toUtc().add(const Duration(hours: 2))
+          : null,
+      clearTempClosedUntil: clearTemp,
+      tempCloseReason: _tempReasonCtrl.text.trim().isEmpty
+          ? null
+          : _tempReasonCtrl.text.trim(),
+      vacationStartDate:
+          _vacStartCtrl.text.trim().isEmpty ? null : _vacStartCtrl.text.trim(),
+      vacationEndDate:
+          _vacEndCtrl.text.trim().isEmpty ? null : _vacEndCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    if (!ok && sellerState.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(sellerState.errorMessage!)),
+      );
+    }
+  }
+
+  Future<void> _saveOpeningHours() async {
+    final sellerState = context.read<SellerState>();
+    final ok = await sellerState.saveOpeningHours(_slots);
+    if (!mounted) return;
+    if (!ok && sellerState.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(sellerState.errorMessage!)),
+      );
+    }
+  }
+
+  Future<void> _saveServiceAreas() async {
+    final sellerState = context.read<SellerState>();
+    final areas = _selectedAreaIds.map((id) {
+      final rawFee = _areaFeeCtrls[id]?.text.trim() ?? '';
+      return SellerServiceArea(
+        areaId: id,
+        deliveryFeeOverridePkr: rawFee.isEmpty ? null : double.tryParse(rawFee),
+      );
+    }).toList();
+    final ok = await sellerState.saveServiceAreas(areas);
+    if (!mounted) return;
+    if (!ok && sellerState.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(sellerState.errorMessage!)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final sellerState = context.watch<SellerState>();
+    final profile = sellerState.profile;
+    final lang = Localizations.localeOf(context).languageCode;
+
+    if (profile != null) {
+      _hydrateFromProfile(profile);
+    }
+
+    if (sellerState.isLoadingProfile && profile == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return RefreshIndicator(
+      onRefresh: sellerState.loadProfile,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.sellerTabSetup,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    key: const Key('setup_shop_name_en'),
+                    controller: _shopNameEnCtrl,
+                    decoration:
+                        InputDecoration(labelText: l10n.sellerShopNameEnLabel),
+                  ),
+                  TextField(
+                    key: const Key('setup_shop_name_ur'),
+                    controller: _shopNameUrCtrl,
+                    decoration:
+                        InputDecoration(labelText: l10n.sellerShopNameUrLabel),
+                  ),
+                  TextField(
+                    key: const Key('setup_contact_phone'),
+                    controller: _phoneCtrl,
+                    decoration: InputDecoration(
+                        labelText: l10n.sellerContactPhoneLabel),
+                  ),
+                  SwitchListTile(
+                    key: const Key('setup_pickup_switch'),
+                    title: Text(l10n.sellerPickupEnabled),
+                    value: _pickupEnabled,
+                    onChanged: (v) => setState(() => _pickupEnabled = v),
+                  ),
+                  SwitchListTile(
+                    key: const Key('setup_delivery_switch'),
+                    title: Text(l10n.sellerDeliveryEnabled),
+                    value: _deliveryEnabled,
+                    onChanged: (v) => setState(() => _deliveryEnabled = v),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('setup_delivery_fee'),
+                          controller: _deliveryFeeCtrl,
+                          decoration: InputDecoration(
+                              labelText: l10n.sellerDefaultDeliveryFeeLabel),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('setup_max_radius'),
+                          controller: _radiusCtrl,
+                          decoration: InputDecoration(
+                              labelText: l10n.sellerMaxRadiusLabel),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                    ],
+                  ),
+                  TextField(
+                    key: const Key('setup_min_order'),
+                    controller: _minOrderCtrl,
+                    decoration: InputDecoration(
+                        labelText: l10n.sellerMinOrderAmountLabel),
+                    keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('setup_save_profile_btn'),
+                    onPressed: sellerState.isBusy ? null : _saveProfile,
+                    child: Text(l10n.sellerSaveProfile),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.sellerAvailabilityTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  SwitchListTile(
+                    key: const Key('setup_manually_open_switch'),
+                    title: Text(l10n.sellerManuallyOpen),
+                    value: _isManuallyOpen,
+                    onChanged: (v) => setState(() => _isManuallyOpen = v),
+                  ),
+                  TextField(
+                    key: const Key('setup_temp_reason'),
+                    controller: _tempReasonCtrl,
+                    decoration: InputDecoration(
+                        labelText: l10n.sellerTempClosedUntilLabel),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton(
+                        key: const Key('setup_temp_close_2h_btn'),
+                        onPressed: sellerState.isBusy
+                            ? null
+                            : () => _saveAvailability(tempClose2h: true),
+                        child: Text(l10n.sellerCloseFor2Hours),
+                      ),
+                      OutlinedButton(
+                        key: const Key('setup_clear_temp_close_btn'),
+                        onPressed: sellerState.isBusy
+                            ? null
+                            : () => _saveAvailability(clearTemp: true),
+                        child: Text(l10n.sellerClearTempClose),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('setup_vac_start'),
+                          controller: _vacStartCtrl,
+                          decoration: InputDecoration(
+                              labelText: l10n.sellerVacationStartLabel),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('setup_vac_end'),
+                          controller: _vacEndCtrl,
+                          decoration: InputDecoration(
+                              labelText: l10n.sellerVacationEndLabel),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('setup_save_availability_btn'),
+                    onPressed:
+                        sellerState.isBusy ? null : () => _saveAvailability(),
+                    child: Text(l10n.sellerSaveAvailability),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        l10n.sellerOpeningHoursTitle,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      TextButton.icon(
+                        key: const Key('setup_add_slot_btn'),
+                        onPressed: () {
+                          setState(() {
+                            _slots.add(
+                              const SellerOpeningHour(
+                                dayOfWeek: 0,
+                                openTime: '08:00',
+                                closeTime: '20:00',
+                              ),
+                            );
+                          });
+                        },
+                        icon: const Icon(Icons.add),
+                        label: Text(l10n.sellerAddSlot),
+                      ),
+                    ],
+                  ),
+                  for (var i = 0; i < _slots.length; i++)
+                    Row(
+                      children: [
+                        DropdownButton<int>(
+                          value: _slots[i].dayOfWeek,
+                          items: List.generate(
+                            7,
+                            (d) => DropdownMenuItem<int>(
+                              value: d,
+                              child: Text(_dayNames[d]),
+                            ),
+                          ),
+                          onChanged: (d) {
+                            if (d == null) return;
+                            setState(() {
+                              _slots[i] = SellerOpeningHour(
+                                dayOfWeek: d,
+                                openTime: _slots[i].openTime,
+                                closeTime: _slots[i].closeTime,
+                              );
+                            });
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextFormField(
+                            initialValue: _slots[i].openTime,
+                            decoration: const InputDecoration(isDense: true),
+                            onChanged: (v) {
+                              _slots[i] = SellerOpeningHour(
+                                dayOfWeek: _slots[i].dayOfWeek,
+                                openTime: v.trim(),
+                                closeTime: _slots[i].closeTime,
+                              );
+                            },
+                          ),
+                        ),
+                        const Text(' - '),
+                        Expanded(
+                          child: TextFormField(
+                            initialValue: _slots[i].closeTime,
+                            decoration: const InputDecoration(isDense: true),
+                            onChanged: (v) {
+                              _slots[i] = SellerOpeningHour(
+                                dayOfWeek: _slots[i].dayOfWeek,
+                                openTime: _slots[i].openTime,
+                                closeTime: v.trim(),
+                              );
+                            },
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => setState(() => _slots.removeAt(i)),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('setup_save_hours_btn'),
+                    onPressed: sellerState.isBusy ? null : _saveOpeningHours,
+                    child: Text(l10n.sellerSaveOpeningHours),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.sellerServiceAreasTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  for (final area in sellerState.cityAreas)
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: _selectedAreaIds.contains(area.id),
+                          onChanged: (checked) {
+                            setState(() {
+                              if (checked == true) {
+                                _selectedAreaIds.add(area.id);
+                                _areaFeeCtrls.putIfAbsent(
+                                    area.id, TextEditingController.new);
+                              } else {
+                                _selectedAreaIds.remove(area.id);
+                              }
+                            });
+                          },
+                        ),
+                        Expanded(child: Text(area.localizedName(lang))),
+                        SizedBox(
+                          width: 110,
+                          child: TextField(
+                            controller: _areaFeeCtrls.putIfAbsent(
+                                area.id, TextEditingController.new),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              labelText: l10n.sellerFeeOverrideLabel,
+                            ),
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('setup_save_areas_btn'),
+                    onPressed: sellerState.isBusy ? null : _saveServiceAreas,
+                    child: Text(l10n.sellerSaveServiceAreas),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

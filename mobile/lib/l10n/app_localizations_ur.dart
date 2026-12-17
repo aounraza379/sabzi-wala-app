@@ -461,4 +461,303 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get pickupCodeLabel => 'پک اپ کوڈ';
+
+  @override
+  String get sellerTabOrders => 'آرڈرز';
+
+  @override
+  String get sellerTabCatalogue => 'کیٹلاگ';
+
+  @override
+  String get sellerTabSetup => 'دکان کی سیٹنگز';
+
+  @override
+  String get sellerAdditionalDocsTitle => 'تصدیق زیر التوا';
+
+  @override
+  String get sellerAdditionalDocsSubtitle =>
+      'آپ کی دکان کی درخواست کا جائزہ لیا جا رہا ہے۔ ضرورت ہو تو اضافی دستاویزات اپ لوڈ کریں۔';
+
+  @override
+  String get sellerSubmitAdditionalDocs => 'اضافی دستاویزات جمع کرائیں';
+
+  @override
+  String get sellerCityLabel => 'شہر';
+
+  @override
+  String get sellerAreaLabel => 'علاقہ';
+
+  @override
+  String get sellerShopNameEnLabel => 'دکان کا نام (انگریزی)';
+
+  @override
+  String get sellerShopNameUrLabel => 'دکان کا نام (اردو)';
+
+  @override
+  String get sellerOwnerNameLabel => 'مالک کا پورا نام';
+
+  @override
+  String get sellerContactPhoneLabel => 'رابطہ فون نمبر';
+
+  @override
+  String get sellerShopAddressLabel => 'دکان کا پتہ';
+
+  @override
+  String get sellerLatLabel => 'عرض البلد';
+
+  @override
+  String get sellerLngLabel => 'طول البلد';
+
+  @override
+  String get sellerPickupEnabled => 'پک اپ دستیاب';
+
+  @override
+  String get sellerDeliveryEnabled => 'ڈلیوری دستیاب';
+
+  @override
+  String get sellerMaxRadiusLabel => 'زیادہ سے زیادہ ڈلیوری فاصلہ (کلومیٹر)';
+
+  @override
+  String get sellerDefaultDeliveryFeeLabel => 'ڈیفالٹ ڈلیوری فیس (روپے)';
+
+  @override
+  String get sellerMinOrderAmountLabel => 'کم از کم آرڈر رقم (روپے)';
+
+  @override
+  String get sellerRequestReasonLabel => 'نوٹس / درخواست کی وجہ (اختیاری)';
+
+  @override
+  String get sellerUploadDocument => 'دستاویز شامل کریں';
+
+  @override
+  String get sellerDocTypeLabel => 'دستاویز کی قسم';
+
+  @override
+  String sellerUploadedDocsCount(int count) {
+    return '$count دستاویزات اپ لوڈ ہو گئیں';
+  }
+
+  @override
+  String get sellerSubmitOnboarding => 'دکان کی درخواست جمع کرائیں';
+
+  @override
+  String get sellerOnboardingSubmitted =>
+      'درخواست جمع ہو گئی! تصدیق زیر التوا ہے۔';
+
+  @override
+  String get sellerAdditionalDocsSubmitted => 'اضافی دستاویزات جمع ہو گئیں۔';
+
+  @override
+  String get sellerNeedAtLeastOneDoc =>
+      'براہ کرم کم از کم ایک تصدیقی دستاویز اپ لوڈ کریں۔';
+
+  @override
+  String get sellerSaveProfile => 'پروفائل محفوظ کریں';
+
+  @override
+  String get sellerProfileSaved => 'دکان کی پروفائل محفوظ ہو گئی۔';
+
+  @override
+  String get sellerAvailabilityTitle => 'دکان کی دستیابی';
+
+  @override
+  String get sellerManuallyOpen => 'دکان دستی طور پر کھلی ہے';
+
+  @override
+  String get sellerTempClosedUntilLabel => 'عارضی بندش کی وجہ';
+
+  @override
+  String get sellerCloseFor2Hours => 'عارضی بندش (2 گھنٹے)';
+
+  @override
+  String get sellerClearTempClose => 'ابھی دوبارہ کھولیں';
+
+  @override
+  String get sellerVacationStartLabel => 'چھٹی کی شروعات (YYYY-MM-DD)';
+
+  @override
+  String get sellerVacationEndLabel => 'چھٹی کا اختتام (YYYY-MM-DD)';
+
+  @override
+  String get sellerSaveAvailability => 'دستیابی محفوظ کریں';
+
+  @override
+  String get sellerOpeningHoursTitle => 'کھلنے کے اوقات';
+
+  @override
+  String get sellerSaveOpeningHours => 'اوقات محفوظ کریں';
+
+  @override
+  String get sellerAddSlot => 'وقت شامل کریں';
+
+  @override
+  String get sellerServiceAreasTitle => 'سروس ایریاز';
+
+  @override
+  String get sellerSaveServiceAreas => 'سروس ایریاز محفوظ کریں';
+
+  @override
+  String get sellerFeeOverrideLabel => 'مخصوص فیس (روپے)';
+
+  @override
+  String get sellerCategoriesTitle => 'دکان کی کیٹیگریز';
+
+  @override
+  String get sellerAddCategory => 'کیٹیگری شامل کریں';
+
+  @override
+  String get sellerCategoryNameEn => 'کیٹیگری کا نام (انگریزی)';
+
+  @override
+  String get sellerCategoryNameUr => 'کیٹیگری کا نام (اردو)';
+
+  @override
+  String get sellerGlobalProductsTitle => 'عالمی مصنوعات کی فہرست';
+
+  @override
+  String get sellerSearchGlobalProducts => 'عالمی مصنوعات تلاش کریں...';
+
+  @override
+  String get sellerImportProduct => 'درآمد کریں';
+
+  @override
+  String get sellerSuggestGlobalProduct => 'نئی مصنوعات تجویز کریں';
+
+  @override
+  String get sellerListingsTitle => 'میری مصنوعات';
+
+  @override
+  String get sellerAddListing => 'نئی مصنوعات شامل کریں';
+
+  @override
+  String get sellerTitleEnLabel => 'عنوان (انگریزی)';
+
+  @override
+  String get sellerTitleUrLabel => 'عنوان (اردو)';
+
+  @override
+  String get sellerPricePkrLabel => 'قیمت (روپے)';
+
+  @override
+  String get sellerUnitTypeLabel => 'یونٹ';
+
+  @override
+  String get sellerCustomUnitLabel => 'کسٹم یونٹ';
+
+  @override
+  String get sellerStockModeLabel => 'اسٹاک موڈ';
+
+  @override
+  String get sellerStockQtyLabel => 'اسٹاک کی مقدار';
+
+  @override
+  String get sellerAvailableToggle => 'فروخت کے لیے دستیاب';
+
+  @override
+  String get sellerAcknowledgeUpdate => 'عالمی اپ ڈیٹ قبول کریں';
+
+  @override
+  String get sellerUnresolvedReservationsTitle =>
+      'اسٹاک موڈ تبدیل نہیں ہو سکتا';
+
+  @override
+  String get sellerUnresolvedReservationsBody =>
+      'اس آئٹم پر فعال آرڈرز موجود ہیں۔ اسٹاک موڈ تبدیل کرنے سے پہلے زیر التوا آرڈرز مکمل کریں۔';
+
+  @override
+  String get sellerOrderTabNew => 'نئے';
+
+  @override
+  String get sellerOrderTabPreparing => 'تیاری';
+
+  @override
+  String get sellerOrderTabDispatchReady => 'تیار / روانہ';
+
+  @override
+  String get sellerOrderTabCompleted => 'مکمل';
+
+  @override
+  String get sellerOrderTabCancelled => 'منسوخ';
+
+  @override
+  String get sellerNoOrdersInTab => 'اس ٹیب میں کوئی آرڈر نہیں۔';
+
+  @override
+  String get sellerAcceptOrder => 'آرڈر قبول کریں';
+
+  @override
+  String get sellerRejectOrder => 'آرڈر مسترد کریں';
+
+  @override
+  String get sellerEtaMinutesLabel => 'متوقع وقت (منٹ، اختیاری)';
+
+  @override
+  String get sellerRejectReasonLabel => 'مسترد کرنے کی وجہ';
+
+  @override
+  String get sellerStartPreparing => 'تیاری شروع کریں';
+
+  @override
+  String get sellerReadyForPickup => 'پک اپ کے لیے تیار';
+
+  @override
+  String get sellerDispatchOrder => 'آرڈر روانہ کریں';
+
+  @override
+  String get sellerRevisedEtaLabel => 'نیا متوقع وقت (منٹ، اختیاری)';
+
+  @override
+  String get sellerPrepCancelRespondTitle => 'کسٹمر کی منسوخی کی درخواست';
+
+  @override
+  String get sellerAcceptCancel => 'منسوخی قبول کریں';
+
+  @override
+  String get sellerRejectCancel => 'منسوخی مسترد کریں';
+
+  @override
+  String get sellerEmergencyCancel => 'ہنگامی منسوخی';
+
+  @override
+  String get sellerUnavailableItems => 'عدم دستیابی کی اطلاع دیں';
+
+  @override
+  String get sellerHandoverSectionTitle => 'حوالگی اور کیش آن ڈلیوری چیک';
+
+  @override
+  String get sellerCashReceivedLabel => 'نقد رقم وصول ہوئی';
+
+  @override
+  String get sellerCollectedCashLabel => 'وصول شدہ رقم (روپے)';
+
+  @override
+  String get sellerDiscrepancyNoteLabel =>
+      'فرق کی وضاحت (اگر رقم کم یا زیادہ ہو)';
+
+  @override
+  String get sellerConfirmHandover => 'حوالگی مکمل کریں';
+
+  @override
+  String get sellerFailedHandover => 'ناکام حوالگی رپورٹ کریں';
+
+  @override
+  String get sellerFailedReasonLabel => 'ناکامی کی وجہ';
+
+  @override
+  String get sellerRestoreStockToggle => 'اسٹاک واپس شامل کریں';
+
+  @override
+  String get sellerNoteLabel => 'نوٹ';
+
+  @override
+  String get commonCancel => 'منسوخ کریں';
+
+  @override
+  String get commonSave => 'محفوظ کریں';
+
+  @override
+  String get commonClose => 'بند کریں';
+
+  @override
+  String get commonFieldRequired => 'ضروری ہے';
 }

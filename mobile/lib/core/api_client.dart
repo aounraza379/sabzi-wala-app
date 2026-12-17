@@ -7,9 +7,15 @@ import '../models/auth_me.dart';
 import '../models/cart.dart';
 import '../models/discovery.dart';
 import '../models/order.dart';
+import '../models/seller.dart';
 import 'api_error.dart';
 
 typedef TokenProvider = Future<String?> Function();
+typedef SignedUrlUploader = Future<void> Function(
+  String uploadUrl,
+  List<int> bytes,
+  String mimeType,
+);
 
 /// Typed HTTP client for Sabzi Wala FastAPI endpoints.
 class ApiClient {
@@ -17,14 +23,17 @@ class ApiClient {
     required String baseUrl,
     required this._tokenProvider,
     http.Client? httpClient,
+    SignedUrlUploader? signedUrlUploader,
   })  : _baseUrl = baseUrl.endsWith('/')
             ? baseUrl.substring(0, baseUrl.length - 1)
             : baseUrl,
-        _httpClient = httpClient ?? http.Client();
+        _httpClient = httpClient ?? http.Client(),
+        _signedUrlUploader = signedUrlUploader;
 
   final String _baseUrl;
   final TokenProvider _tokenProvider;
   final http.Client _httpClient;
+  final SignedUrlUploader? _signedUrlUploader;
 
   Future<Map<String, String>> _buildHeaders({
     bool hasBody = false,
@@ -564,5 +573,715 @@ class ApiClient {
       body: jsonEncode(const <String, dynamic>{}),
     );
     return OrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Seller Onboarding & Verification
+  // ---------------------------------------------------------------------------
+
+  /// `POST /api/v1/seller/onboarding/upload-url`
+  Future<VerificationUploadUrl> requestOnboardingUploadUrl({
+    required String docType,
+    required String mimeType,
+    required int fileSizeBytes,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/onboarding/upload-url'),
+      headers: headers,
+      body: jsonEncode({
+        'doc_type': docType,
+        'mime_type': mimeType,
+        'file_size_bytes': fileSizeBytes,
+      }),
+    );
+    return VerificationUploadUrl.fromJson(_decodeJsonObject(response));
+  }
+
+  /// Uploads raw bytes to a Supabase Storage signed URL (`PUT`).
+  Future<void> uploadToSignedUrl(
+    String uploadUrl,
+    List<int> bytes,
+    String mimeType,
+  ) async {
+    if (_signedUrlUploader != null) {
+      await _signedUrlUploader(uploadUrl, bytes, mimeType);
+      return;
+    }
+    final response = await _httpClient.put(
+      Uri.parse(uploadUrl),
+      headers: {'Content-Type': mimeType},
+      body: bytes,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiError.fromResponse(response.statusCode, response.body);
+    }
+  }
+
+  /// `POST /api/v1/seller/onboarding`
+  Future<Map<String, dynamic>> submitSellerOnboarding({
+    required String cityId,
+    required String areaId,
+    required String shopNameEn,
+    required String shopNameUr,
+    required String ownerFullName,
+    required String contactPhone,
+    required String shopAddress,
+    required double lat,
+    required double lng,
+    required bool pickupEnabled,
+    required bool deliveryEnabled,
+    double? maxDeliveryRadiusKm,
+    double defaultDeliveryFeePkr = 0,
+    double? minOrderAmountPkr,
+    required List<VerificationDocumentInput> documents,
+    String? requestReason,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'city_id': cityId,
+      'area_id': areaId,
+      'shop_name_en': shopNameEn,
+      'shop_name_ur': shopNameUr,
+      'owner_full_name': ownerFullName,
+      'contact_phone': contactPhone,
+      'shop_address': shopAddress,
+      'lat': lat,
+      'lng': lng,
+      'pickup_enabled': pickupEnabled,
+      'delivery_enabled': deliveryEnabled,
+      if (maxDeliveryRadiusKm != null)
+        'max_delivery_radius_km': maxDeliveryRadiusKm.toStringAsFixed(2),
+      'default_delivery_fee_pkr': defaultDeliveryFeePkr.toStringAsFixed(2),
+      if (minOrderAmountPkr != null)
+        'min_order_amount_pkr': minOrderAmountPkr.toStringAsFixed(2),
+      'documents': documents.map((d) => d.toJson()).toList(),
+      if (requestReason != null && requestReason.trim().isNotEmpty)
+        'request_reason': requestReason.trim(),
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/onboarding'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return _decodeJsonObject(response);
+  }
+
+  /// `POST /api/v1/seller/verification/additional`
+  Future<Map<String, dynamic>> submitAdditionalVerification({
+    required List<VerificationDocumentInput> documents,
+    String? requestReason,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'documents': documents.map((d) => d.toJson()).toList(),
+      if (requestReason != null && requestReason.trim().isNotEmpty)
+        'request_reason': requestReason.trim(),
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/verification/additional'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return _decodeJsonObject(response);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Seller Setup & Profile
+  // ---------------------------------------------------------------------------
+
+  /// `GET /api/v1/seller/profile`
+  Future<SellerProfile> getSellerProfile() async {
+    final headers = await _buildHeaders();
+    final response = await _httpClient.get(
+      _uri('/api/v1/seller/profile'),
+      headers: headers,
+    );
+    return SellerProfile.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `PATCH /api/v1/seller/profile`
+  Future<Map<String, dynamic>> patchSellerProfile({
+    String? shopNameEn,
+    String? shopNameUr,
+    String? contactPhone,
+    bool? pickupEnabled,
+    bool? deliveryEnabled,
+    double? defaultDeliveryFeePkr,
+    double? maxDeliveryRadiusKm,
+    double? minOrderAmountPkr,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      if (shopNameEn != null) 'shop_name_en': shopNameEn,
+      if (shopNameUr != null) 'shop_name_ur': shopNameUr,
+      if (contactPhone != null) 'contact_phone': contactPhone,
+      if (pickupEnabled != null) 'pickup_enabled': pickupEnabled,
+      if (deliveryEnabled != null) 'delivery_enabled': deliveryEnabled,
+      if (defaultDeliveryFeePkr != null)
+        'default_delivery_fee_pkr': defaultDeliveryFeePkr.toStringAsFixed(2),
+      if (maxDeliveryRadiusKm != null)
+        'max_delivery_radius_km': maxDeliveryRadiusKm.toStringAsFixed(2),
+      if (minOrderAmountPkr != null)
+        'min_order_amount_pkr': minOrderAmountPkr.toStringAsFixed(2),
+    };
+    final response = await _httpClient.patch(
+      _uri('/api/v1/seller/profile'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return _decodeJsonObject(response);
+  }
+
+  /// `PATCH /api/v1/seller/availability`
+  Future<SellerAvailabilityState> patchSellerAvailability({
+    bool? isManuallyOpen,
+    DateTime? tempClosedUntil,
+    bool clearTempClosedUntil = false,
+    String? tempCloseReason,
+    String? vacationStartDate,
+    String? vacationEndDate,
+    bool clearVacation = false,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      if (isManuallyOpen != null) 'is_manually_open': isManuallyOpen,
+      if (clearTempClosedUntil)
+        'temp_closed_until': null
+      else if (tempClosedUntil != null)
+        'temp_closed_until': tempClosedUntil.toUtc().toIso8601String(),
+      if (tempCloseReason != null) 'temp_close_reason': tempCloseReason,
+      if (clearVacation) ...{
+        'vacation_start_date': null,
+        'vacation_end_date': null,
+      } else ...{
+        if (vacationStartDate != null)
+          'vacation_start_date': vacationStartDate,
+        if (vacationEndDate != null) 'vacation_end_date': vacationEndDate,
+      },
+    };
+    final response = await _httpClient.patch(
+      _uri('/api/v1/seller/availability'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return SellerAvailabilityState.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `PUT /api/v1/seller/opening-hours`
+  Future<List<SellerOpeningHour>> putSellerOpeningHours(
+    List<SellerOpeningHour> slots,
+  ) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.put(
+      _uri('/api/v1/seller/opening-hours'),
+      headers: headers,
+      body: jsonEncode({
+        'slots': slots.map((s) => s.toSlotJson()).toList(),
+      }),
+    );
+    final json = _decodeJsonObject(response);
+    final raw = (json['slots'] as List<dynamic>?) ?? const [];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(SellerOpeningHour.fromJson)
+        .toList();
+  }
+
+  /// `PUT /api/v1/seller/service-areas`
+  Future<List<SellerServiceArea>> putSellerServiceAreas(
+    List<SellerServiceArea> areas,
+  ) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.put(
+      _uri('/api/v1/seller/service-areas'),
+      headers: headers,
+      body: jsonEncode({
+        'areas': areas.map((a) => a.toInputJson()).toList(),
+      }),
+    );
+    final json = _decodeJsonObject(response);
+    final raw = (json['areas'] as List<dynamic>?) ?? const [];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(SellerServiceArea.fromJson)
+        .toList();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Seller Catalogue & Stock
+  // ---------------------------------------------------------------------------
+
+  /// `GET /api/v1/seller/categories`
+  Future<List<SellerCategory>> getSellerCategories() async {
+    final headers = await _buildHeaders();
+    final response = await _httpClient.get(
+      _uri('/api/v1/seller/categories'),
+      headers: headers,
+    );
+    final json = _decodeJsonObject(response);
+    final raw = (json['items'] as List<dynamic>?) ?? const [];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(SellerCategory.fromJson)
+        .toList();
+  }
+
+  /// `POST /api/v1/seller/categories`
+  Future<SellerCategory> createSellerCategory({
+    required String nameEn,
+    required String nameUr,
+    int displayOrder = 0,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/categories'),
+      headers: headers,
+      body: jsonEncode({
+        'name_en': nameEn,
+        'name_ur': nameUr,
+        'display_order': displayOrder,
+      }),
+    );
+    return SellerCategory.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `PATCH /api/v1/seller/categories/{category_id}`
+  Future<SellerCategory> patchSellerCategory(
+    String categoryId, {
+    String? nameEn,
+    String? nameUr,
+    int? displayOrder,
+    bool? isActive,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      if (nameEn != null) 'name_en': nameEn,
+      if (nameUr != null) 'name_ur': nameUr,
+      if (displayOrder != null) 'display_order': displayOrder,
+      if (isActive != null) 'is_active': isActive,
+    };
+    final response = await _httpClient.patch(
+      _uri('/api/v1/seller/categories/$categoryId'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return SellerCategory.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `DELETE /api/v1/seller/categories/{category_id}`
+  Future<void> deleteSellerCategory(String categoryId) async {
+    final headers = await _buildHeaders();
+    final response = await _httpClient.delete(
+      _uri('/api/v1/seller/categories/$categoryId'),
+      headers: headers,
+    );
+    _decodeJsonObject(response);
+  }
+
+  /// `GET /api/v1/seller/global-products`
+  Future<List<GlobalProduct>> getGlobalProducts({
+    String? query,
+    String? marketplaceCategoryId,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final headers = await _buildHeaders();
+    final params = <String, String>{
+      'limit': limit.toString(),
+      'offset': offset.toString(),
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      if (marketplaceCategoryId != null && marketplaceCategoryId.isNotEmpty)
+        'marketplace_category_id': marketplaceCategoryId,
+    };
+    final response = await _httpClient.get(
+      _uri('/api/v1/seller/global-products', params),
+      headers: headers,
+    );
+    final json = _decodeJsonObject(response);
+    final raw = (json['items'] as List<dynamic>?) ?? const [];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(GlobalProduct.fromJson)
+        .toList();
+  }
+
+  /// `POST /api/v1/seller/global-product-suggestions`
+  Future<Map<String, dynamic>> createGlobalProductSuggestion({
+    String? sourceListingId,
+    required String suggestedMarketplaceCategoryId,
+    required String suggestedNameEn,
+    required String suggestedNameUr,
+    required String suggestedUnitType,
+    String? notes,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      if (sourceListingId != null && sourceListingId.isNotEmpty)
+        'source_listing_id': sourceListingId,
+      'suggested_marketplace_category_id': suggestedMarketplaceCategoryId,
+      'suggested_name_en': suggestedNameEn,
+      'suggested_name_ur': suggestedNameUr,
+      'suggested_unit_type': suggestedUnitType,
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/global-product-suggestions'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return _decodeJsonObject(response);
+  }
+
+  /// `GET /api/v1/seller/listings`
+  Future<List<SellerListing>> getSellerListings({
+    String? sellerCategoryId,
+    String? stockMode,
+    bool availableOnly = false,
+    String? query,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final headers = await _buildHeaders();
+    final params = <String, String>{
+      'available_only': availableOnly ? 'true' : 'false',
+      'limit': limit.toString(),
+      'offset': offset.toString(),
+      if (sellerCategoryId != null && sellerCategoryId.isNotEmpty)
+        'seller_category_id': sellerCategoryId,
+      if (stockMode != null && stockMode.isNotEmpty) 'stock_mode': stockMode,
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+    };
+    final response = await _httpClient.get(
+      _uri('/api/v1/seller/listings', params),
+      headers: headers,
+    );
+    final json = _decodeJsonObject(response);
+    final raw = (json['items'] as List<dynamic>?) ?? const [];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(SellerListing.fromJson)
+        .toList();
+  }
+
+  /// `POST /api/v1/seller/listings`
+  Future<SellerListingCreateResult> createSellerListing({
+    required String sellerCategoryId,
+    String? globalProductId,
+    String? marketplaceCategoryId,
+    required String titleEn,
+    required String titleUr,
+    String? descriptionEn,
+    String? descriptionUr,
+    required double pricePkr,
+    required String unitType,
+    String? customUnitLabel,
+    required String stockMode,
+    double? stockQty,
+    bool sellerIsAvailable = true,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'seller_category_id': sellerCategoryId,
+      if (globalProductId != null && globalProductId.isNotEmpty)
+        'global_product_id': globalProductId,
+      if (marketplaceCategoryId != null && marketplaceCategoryId.isNotEmpty)
+        'marketplace_category_id': marketplaceCategoryId,
+      'title_en': titleEn,
+      'title_ur': titleUr,
+      if (descriptionEn != null && descriptionEn.trim().isNotEmpty)
+        'description_en': descriptionEn.trim(),
+      if (descriptionUr != null && descriptionUr.trim().isNotEmpty)
+        'description_ur': descriptionUr.trim(),
+      'price_pkr': pricePkr.toStringAsFixed(2),
+      'unit_type': unitType,
+      if (customUnitLabel != null && customUnitLabel.trim().isNotEmpty)
+        'custom_unit_label': customUnitLabel.trim(),
+      'stock_mode': stockMode,
+      if (stockMode == 'NUMERICAL' && stockQty != null)
+        'stock_qty': stockQty.toStringAsFixed(3),
+      'seller_is_available': sellerIsAvailable,
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/listings'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return SellerListingCreateResult.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `PATCH /api/v1/seller/listings/{listing_id}`
+  Future<SellerListing> patchSellerListing(
+    String listingId, {
+    String? sellerCategoryId,
+    String? titleEn,
+    String? titleUr,
+    double? pricePkr,
+    String? unitType,
+    String? customUnitLabel,
+    String? stockMode,
+    double? stockQty,
+    bool? sellerIsAvailable,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      if (sellerCategoryId != null) 'seller_category_id': sellerCategoryId,
+      if (titleEn != null) 'title_en': titleEn,
+      if (titleUr != null) 'title_ur': titleUr,
+      if (pricePkr != null) 'price_pkr': pricePkr.toStringAsFixed(2),
+      if (unitType != null) 'unit_type': unitType,
+      if (customUnitLabel != null) 'custom_unit_label': customUnitLabel,
+      if (stockMode != null) 'stock_mode': stockMode,
+      if (stockQty != null) 'stock_qty': stockQty.toStringAsFixed(3),
+      if (sellerIsAvailable != null) 'seller_is_available': sellerIsAvailable,
+    };
+    final response = await _httpClient.patch(
+      _uri('/api/v1/seller/listings/$listingId'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return SellerListing.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `DELETE /api/v1/seller/listings/{listing_id}`
+  Future<void> deleteSellerListing(String listingId) async {
+    final headers = await _buildHeaders();
+    final response = await _httpClient.delete(
+      _uri('/api/v1/seller/listings/$listingId'),
+      headers: headers,
+    );
+    _decodeJsonObject(response);
+  }
+
+  /// `POST /api/v1/seller/listings/{listing_id}/acknowledge-global-version`
+  Future<SellerListing> acknowledgeGlobalVersion(
+    String listingId, {
+    bool applyTitleEn = true,
+    bool applyTitleUr = true,
+    bool applyDefaultUnit = true,
+    bool applyReferenceImage = false,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/listings/$listingId/acknowledge-global-version'),
+      headers: headers,
+      body: jsonEncode({
+        'apply_title_en': applyTitleEn,
+        'apply_title_ur': applyTitleUr,
+        'apply_default_unit': applyDefaultUnit,
+        'apply_reference_image': applyReferenceImage,
+      }),
+    );
+    return SellerListing.fromJson(_decodeJsonObject(response));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Seller Orders & Fulfilment
+  // ---------------------------------------------------------------------------
+
+  /// `GET /api/v1/seller/orders?tab=...`
+  Future<List<SellerOrderSummary>> getSellerOrders({
+    SellerOrderTab? tab,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final headers = await _buildHeaders();
+    final params = <String, String>{
+      'limit': limit.toString(),
+      'offset': offset.toString(),
+      if (tab != null) 'tab': tab.apiValue,
+    };
+    final response = await _httpClient.get(
+      _uri('/api/v1/seller/orders', params),
+      headers: headers,
+    );
+    final json = _decodeJsonObject(response);
+    final raw = (json['items'] as List<dynamic>?) ?? const [];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(SellerOrderSummary.fromJson)
+        .toList();
+  }
+
+  /// `GET /api/v1/seller/orders/{order_id}`
+  Future<SellerOrderDetail> getSellerOrderDetail(String orderId) async {
+    final headers = await _buildHeaders();
+    final response = await _httpClient.get(
+      _uri('/api/v1/seller/orders/$orderId'),
+      headers: headers,
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/accept`
+  Future<SellerOrderDetail> acceptSellerOrder(
+    String orderId, {
+    int? etaMinutes,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/accept'),
+      headers: headers,
+      body: jsonEncode({
+        if (etaMinutes != null) 'eta_minutes': etaMinutes,
+      }),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/reject`
+  Future<SellerOrderDetail> rejectSellerOrder(
+    String orderId, {
+    required String reason,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/reject'),
+      headers: headers,
+      body: jsonEncode({'reason': reason}),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/start-preparing`
+  Future<SellerOrderDetail> startPreparingSellerOrder(String orderId) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/start-preparing'),
+      headers: headers,
+      body: jsonEncode(const <String, dynamic>{}),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/ready-for-pickup`
+  Future<SellerOrderDetail> readyForPickupSellerOrder(String orderId) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/ready-for-pickup'),
+      headers: headers,
+      body: jsonEncode(const <String, dynamic>{}),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/dispatch`
+  Future<SellerOrderDetail> dispatchSellerOrder(
+    String orderId, {
+    int? revisedEtaMinutes,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/dispatch'),
+      headers: headers,
+      body: jsonEncode({
+        if (revisedEtaMinutes != null)
+          'revised_eta_minutes': revisedEtaMinutes,
+      }),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/prep-cancel/respond`
+  Future<SellerOrderDetail> respondPrepCancelSellerOrder(
+    String orderId, {
+    required String decision,
+    String? note,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/prep-cancel/respond'),
+      headers: headers,
+      body: jsonEncode({
+        'decision': decision,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      }),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/emergency-cancel`
+  Future<SellerOrderDetail> emergencyCancelSellerOrder(
+    String orderId, {
+    required String reasonCode,
+    required String note,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/emergency-cancel'),
+      headers: headers,
+      body: jsonEncode({
+        'reason_code': reasonCode,
+        'note': note,
+      }),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/unavailable-items`
+  Future<SellerOrderDetail> submitUnavailableItems(
+    String orderId, {
+    required List<Map<String, dynamic>> unavailableItems,
+    bool acceptRemainingIfPlaced = false,
+    int? etaMinutes,
+    String? reasonNote,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/unavailable-items'),
+      headers: headers,
+      body: jsonEncode({
+        'unavailable_items': unavailableItems,
+        'accept_remaining_if_placed': acceptRemainingIfPlaced,
+        if (etaMinutes != null) 'eta_minutes': etaMinutes,
+        if (reasonNote != null && reasonNote.trim().isNotEmpty)
+          'reason_note': reasonNote.trim(),
+      }),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/handover`
+  Future<SellerOrderDetail> handoverSellerOrder(
+    String orderId, {
+    required bool cashReceived,
+    required double collectedCashPkr,
+    String? discrepancyNote,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/handover'),
+      headers: headers,
+      body: jsonEncode({
+        'cash_received': cashReceived,
+        'collected_cash_pkr': collectedCashPkr.toStringAsFixed(2),
+        if (discrepancyNote != null && discrepancyNote.trim().isNotEmpty)
+          'discrepancy_note': discrepancyNote.trim(),
+      }),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/seller/orders/{order_id}/failed-handover`
+  Future<SellerOrderDetail> failedHandoverSellerOrder(
+    String orderId, {
+    required String reason,
+    required String note,
+    String? evidenceImagePath,
+    required bool restoreStock,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/orders/$orderId/failed-handover'),
+      headers: headers,
+      body: jsonEncode({
+        'reason': reason,
+        'note': note,
+        if (evidenceImagePath != null && evidenceImagePath.trim().isNotEmpty)
+          'evidence_image_path': evidenceImagePath.trim(),
+        'restore_stock': restoreStock,
+      }),
+    );
+    return SellerOrderDetail.fromJson(_decodeJsonObject(response));
   }
 }
