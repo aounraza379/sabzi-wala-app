@@ -6,6 +6,8 @@ import '../models/address.dart';
 import '../models/auth_me.dart';
 import '../models/cart.dart';
 import '../models/discovery.dart';
+import '../models/dispute.dart';
+import '../models/notification.dart';
 import '../models/order.dart';
 import '../models/seller.dart';
 import 'api_error.dart';
@@ -1283,5 +1285,238 @@ class ApiClient {
       }),
     );
     return SellerOrderDetail.fromJson(_decodeJsonObject(response));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Disputes, Evidence Files, & Verified Reviews
+  // ---------------------------------------------------------------------------
+
+  /// `POST /api/v1/disputes/evidence/upload-url`
+  Future<DisputeEvidenceUploadUrl> createDisputeEvidenceUploadUrl({
+    required String mimeType,
+    required int fileSizeBytes,
+    String? orderId,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'mime_type': mimeType,
+      'file_size_bytes': fileSizeBytes,
+      if (orderId != null && orderId.isNotEmpty) 'order_id': orderId,
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/disputes/evidence/upload-url'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return DisputeEvidenceUploadUrl.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/orders/{order_id}/complaints`
+  Future<OrderComplaint> createOrderComplaint(
+    String orderId, {
+    required String complaintType,
+    required String description,
+    List<DisputeEvidenceFileInput> evidenceFiles = const [],
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'complaint_type': complaintType,
+      'description': description,
+      'evidence_files': evidenceFiles.map((e) => e.toJson()).toList(),
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/orders/$orderId/complaints'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return OrderComplaint.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/orders/{order_id}/cod-discrepancy`
+  Future<CodDiscrepancy> createCodDiscrepancy(
+    String orderId, {
+    required double claimedCashPkr,
+    required String description,
+    List<DisputeEvidenceFileInput> evidenceFiles = const [],
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'claimed_cash_pkr': claimedCashPkr.toStringAsFixed(2),
+      'description': description,
+      'evidence_files': evidenceFiles.map((e) => e.toJson()).toList(),
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/orders/$orderId/cod-discrepancy'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return CodDiscrepancy.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/orders/{order_id}/cod-discrepancy/customer-note`
+  Future<CodDiscrepancy> addCodDiscrepancyCustomerNote(
+    String orderId, {
+    required String note,
+    List<DisputeEvidenceFileInput> evidenceFiles = const [],
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'note': note,
+      'evidence_files': evidenceFiles.map((e) => e.toJson()).toList(),
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/orders/$orderId/cod-discrepancy/customer-note'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return CodDiscrepancy.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/complaints/{complaint_id}/seller-response`
+  Future<OrderComplaint> submitComplaintSellerResponse(
+    String complaintId, {
+    required String sellerResponse,
+    List<DisputeEvidenceFileInput> evidenceFiles = const [],
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'seller_response': sellerResponse,
+      'evidence_files': evidenceFiles.map((e) => e.toJson()).toList(),
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/complaints/$complaintId/seller-response'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return OrderComplaint.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `GET /api/v1/disputes/evidence/{evidence_id}/signed-url`
+  Future<DisputeEvidenceSignedUrl> getDisputeEvidenceSignedUrl(
+    String evidenceId,
+  ) async {
+    final headers = await _buildHeaders();
+    final response = await _httpClient.get(
+      _uri('/api/v1/disputes/evidence/$evidenceId/signed-url'),
+      headers: headers,
+    );
+    return DisputeEvidenceSignedUrl.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `DELETE /api/v1/disputes/evidence/{evidence_id}`
+  Future<DisputeEvidenceDeleteResult> deleteDisputeEvidence(
+    String evidenceId,
+  ) async {
+    final headers = await _buildHeaders();
+    final response = await _httpClient.delete(
+      _uri('/api/v1/disputes/evidence/$evidenceId'),
+      headers: headers,
+    );
+    return DisputeEvidenceDeleteResult.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/orders/{order_id}/review`
+  Future<VerifiedReview> createOrderReview(
+    String orderId, {
+    required int rating,
+    String? commentText,
+    List<String> imagePaths = const [],
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'rating': rating,
+      if (commentText != null && commentText.trim().isNotEmpty)
+        'comment_text': commentText.trim(),
+      'image_paths': imagePaths,
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/orders/$orderId/review'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return VerifiedReview.fromJson(_decodeJsonObject(response));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Notifications & Device Tokens (FCM)
+  // ---------------------------------------------------------------------------
+
+  /// `GET /api/v1/notifications?target_role=&limit=&offset=`
+  Future<NotificationListPage> getNotifications({
+    String? targetRole,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final clampedLimit = limit.clamp(1, 30);
+    final safeOffset = offset < 0 ? 0 : offset;
+    final headers = await _buildHeaders();
+    final params = <String, String>{
+      'limit': clampedLimit.toString(),
+      'offset': safeOffset.toString(),
+      if (targetRole != null && targetRole.isNotEmpty)
+        'target_role': targetRole,
+    };
+    final response = await _httpClient.get(
+      _uri('/api/v1/notifications', params),
+      headers: headers,
+    );
+    return NotificationListPage.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `PATCH /api/v1/notifications/{notification_id}/read`
+  Future<NotificationReadResult> markNotificationRead(
+    String notificationId,
+  ) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.patch(
+      _uri('/api/v1/notifications/$notificationId/read'),
+      headers: headers,
+      body: jsonEncode(const <String, dynamic>{}),
+    );
+    return NotificationReadResult.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/notifications/read-all?target_role=`
+  Future<NotificationReadAllResult> markAllNotificationsRead({
+    String? targetRole,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final params = <String, String>{
+      if (targetRole != null && targetRole.isNotEmpty)
+        'target_role': targetRole,
+    };
+    final response = await _httpClient.post(
+      _uri('/api/v1/notifications/read-all', params),
+      headers: headers,
+      body: jsonEncode(const <String, dynamic>{}),
+    );
+    return NotificationReadAllResult.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `POST /api/v1/account/device-tokens`
+  Future<DeviceToken> upsertDeviceToken({
+    required String fcmToken,
+    required String platform,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/account/device-tokens'),
+      headers: headers,
+      body: jsonEncode({
+        'fcm_token': fcmToken,
+        'platform': platform,
+      }),
+    );
+    return DeviceToken.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `DELETE /api/v1/account/device-tokens/{token_id}`
+  Future<DeviceTokenDeleteResult> deleteDeviceToken(String tokenId) async {
+    final headers = await _buildHeaders();
+    final response = await _httpClient.delete(
+      _uri('/api/v1/account/device-tokens/$tokenId'),
+      headers: headers,
+    );
+    return DeviceTokenDeleteResult.fromJson(_decodeJsonObject(response));
   }
 }

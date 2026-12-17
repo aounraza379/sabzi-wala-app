@@ -760,4 +760,148 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get commonFieldRequired => 'ضروری ہے';
+
+  @override
+  String get disputesSectionTitle => 'شکایات اور مسائل';
+
+  @override
+  String get issueWindowActiveNotice => '2 گھنٹے کی شکایت ونڈو فعال ہے';
+
+  @override
+  String get issueWindowExpiredNotice => 'شکایت کا وقت ختم ہو چکا ہے';
+
+  @override
+  String get fileComplaintButton => 'شکایت درج کریں';
+
+  @override
+  String get complaintTypeLabel => 'شکایت کی قسم';
+
+  @override
+  String get complaintDescriptionLabel => 'مسئلے کی تفصیل لکھیں';
+
+  @override
+  String get submitComplaintButton => 'شکایت جمع کرائیں';
+
+  @override
+  String get complaintFiledTitle => 'شکایت درج ہو گئی';
+
+  @override
+  String get complaintOpenNotice => 'اس آرڈر پر ایک شکایت کھلی ہے۔';
+
+  @override
+  String get reportCodDiscrepancyButton => 'کیش فرق رپورٹ کریں';
+
+  @override
+  String get claimedCashLabel => 'ادا شدہ رقم (روپے)';
+
+  @override
+  String get codDiscrepancyDescriptionLabel => 'رقم کے فرق کی وضاحت کریں';
+
+  @override
+  String get submitCodDiscrepancyButton => 'فرق جمع کرائیں';
+
+  @override
+  String get codDiscrepancyTitle => 'کیش آن ڈلیوری فرق';
+
+  @override
+  String get addCustomerNoteButton => 'کسٹمر نوٹ شامل کریں';
+
+  @override
+  String get customerNoteLabel => 'آپ کا نوٹ';
+
+  @override
+  String get submitCustomerNoteButton => 'نوٹ جمع کرائیں';
+
+  @override
+  String get evidenceAttachButton =>
+      'ثبوت منسلک کریں (زیادہ سے زیادہ 5 ایم بی)';
+
+  @override
+  String evidenceAttachedCount(int count) {
+    return '$count ثبوت کی فائل(یں) منسلک ہیں';
+  }
+
+  @override
+  String get evidencePreviewButton => 'دیکھیں';
+
+  @override
+  String get evidenceDeleteButton => 'حذف کریں';
+
+  @override
+  String get evidencePreviewDialogTitle => 'ثبوت کا پیش نظارہ';
+
+  @override
+  String get evidencePreviewReadyNotice =>
+      'محفوظ لنک تیار ہے (5 منٹ میں ختم ہوگا)';
+
+  @override
+  String get evidenceFileTooLargeError => 'فائل 5 ایم بی کی حد سے بڑی ہے۔';
+
+  @override
+  String get evidenceUnsupportedTypeError =>
+      'صرف JPEG، PNG، WebP یا PDF فائلیں قابل قبول ہیں۔';
+
+  @override
+  String evidenceItemLabel(int index, String mimeType, int sizeKb) {
+    return 'ثبوت #$index ($mimeType، $sizeKb کے بی)';
+  }
+
+  @override
+  String get verifiedReviewTitle => 'تصدیق شدہ جائزہ لکھیں';
+
+  @override
+  String get reviewRatingLabel => 'ریٹنگ (1 سے 5 ستارے)';
+
+  @override
+  String get reviewCommentLabel => 'تبصرہ (اختیاری)';
+
+  @override
+  String get submitReviewButton => 'جائزہ جمع کرائیں';
+
+  @override
+  String get reviewSubmittedNotice =>
+      'شکریہ! آپ کا تصدیق شدہ جائزہ جمع ہو گیا ہے۔';
+
+  @override
+  String get reviewBlockedByComplaintNotice =>
+      'شکایت کھلی ہونے کی وجہ سے جائزہ عارضی طور پر بند ہے۔';
+
+  @override
+  String get sellerComplaintSectionTitle => 'شکایت اور تنازع کی صورتحال';
+
+  @override
+  String get sellerRespondComplaintButton => 'شکایت کا جواب دیں';
+
+  @override
+  String get sellerComplaintIdLabel => 'شکایت آئی ڈی';
+
+  @override
+  String get sellerComplaintResponseLabel => 'آپ کا جواب';
+
+  @override
+  String get sellerSubmitResponseButton => 'جواب جمع کرائیں';
+
+  @override
+  String get sellerResponseSubmittedNotice => 'سیلر کا جواب جمع ہو گیا ہے۔';
+
+  @override
+  String get notificationsTitle => 'اطلاعات';
+
+  @override
+  String get notificationsEmpty => 'ابھی تک کوئی اطلاع نہیں ہے۔';
+
+  @override
+  String get notificationsMarkAllRead => 'سب پڑھا ہوا نشان زد کریں';
+
+  @override
+  String get notificationsLoadMore => 'مزید لوڈ کریں';
+
+  @override
+  String get notificationsCustomerRole => 'کسٹمر';
+
+  @override
+  String get notificationsSellerRole => 'سیلر';
+
+  @override
+  String get notificationsTooltip => 'اطلاعات';
 }

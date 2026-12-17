@@ -1519,6 +1519,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Required'**
   String get commonFieldRequired;
+
+  /// No description provided for @disputesSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputes & Issues'**
+  String get disputesSectionTitle;
+
+  /// No description provided for @issueWindowActiveNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'2-hour issue window is active'**
+  String get issueWindowActiveNotice;
+
+  /// No description provided for @issueWindowExpiredNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue window has ended'**
+  String get issueWindowExpiredNotice;
+
+  /// No description provided for @fileComplaintButton.
+  ///
+  /// In en, this message translates to:
+  /// **'File Complaint'**
+  String get fileComplaintButton;
+
+  /// No description provided for @complaintTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Complaint Type'**
+  String get complaintTypeLabel;
+
+  /// No description provided for @complaintDescriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the issue'**
+  String get complaintDescriptionLabel;
+
+  /// No description provided for @submitComplaintButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Complaint'**
+  String get submitComplaintButton;
+
+  /// No description provided for @complaintFiledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complaint Filed'**
+  String get complaintFiledTitle;
+
+  /// No description provided for @complaintOpenNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'An open complaint is active on this order.'**
+  String get complaintOpenNotice;
+
+  /// No description provided for @reportCodDiscrepancyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Report COD Discrepancy'**
+  String get reportCodDiscrepancyButton;
+
+  /// No description provided for @claimedCashLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual Cash Paid (PKR)'**
+  String get claimedCashLabel;
+
+  /// No description provided for @codDiscrepancyDescriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Explain the cash difference'**
+  String get codDiscrepancyDescriptionLabel;
+
+  /// No description provided for @submitCodDiscrepancyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Discrepancy'**
+  String get submitCodDiscrepancyButton;
+
+  /// No description provided for @codDiscrepancyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'COD Discrepancy'**
+  String get codDiscrepancyTitle;
+
+  /// No description provided for @addCustomerNoteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Customer Note'**
+  String get addCustomerNoteButton;
+
+  /// No description provided for @customerNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Note'**
+  String get customerNoteLabel;
+
+  /// No description provided for @submitCustomerNoteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Note'**
+  String get submitCustomerNoteButton;
+
+  /// No description provided for @evidenceAttachButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach Evidence (<= 5 MB)'**
+  String get evidenceAttachButton;
+
+  /// No description provided for @evidenceAttachedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} evidence file(s) attached'**
+  String evidenceAttachedCount(int count);
+
+  /// No description provided for @evidencePreviewButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get evidencePreviewButton;
+
+  /// No description provided for @evidenceDeleteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get evidenceDeleteButton;
+
+  /// No description provided for @evidencePreviewDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Evidence Preview'**
+  String get evidencePreviewDialogTitle;
+
+  /// No description provided for @evidencePreviewReadyNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure signed preview ready (expires in 5 min)'**
+  String get evidencePreviewReadyNotice;
+
+  /// No description provided for @evidenceFileTooLargeError.
+  ///
+  /// In en, this message translates to:
+  /// **'File exceeds 5 MB limit.'**
+  String get evidenceFileTooLargeError;
+
+  /// No description provided for @evidenceUnsupportedTypeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Only JPEG, PNG, WebP, or PDF files are allowed.'**
+  String get evidenceUnsupportedTypeError;
+
+  /// No description provided for @evidenceItemLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Evidence #{index} ({mimeType}, {sizeKb} KB)'**
+  String evidenceItemLabel(int index, String mimeType, int sizeKb);
+
+  /// No description provided for @verifiedReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave Verified Review'**
+  String get verifiedReviewTitle;
+
+  /// No description provided for @reviewRatingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating (1–5 stars)'**
+  String get reviewRatingLabel;
+
+  /// No description provided for @reviewCommentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment (optional)'**
+  String get reviewCommentLabel;
+
+  /// No description provided for @submitReviewButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Review'**
+  String get submitReviewButton;
+
+  /// No description provided for @reviewSubmittedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you! Your verified review has been submitted.'**
+  String get reviewSubmittedNotice;
+
+  /// No description provided for @reviewBlockedByComplaintNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews are paused while a complaint is open.'**
+  String get reviewBlockedByComplaintNotice;
+
+  /// No description provided for @sellerComplaintSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute & Complaint Status'**
+  String get sellerComplaintSectionTitle;
+
+  /// No description provided for @sellerRespondComplaintButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Respond to Complaint'**
+  String get sellerRespondComplaintButton;
+
+  /// No description provided for @sellerComplaintIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Complaint ID'**
+  String get sellerComplaintIdLabel;
+
+  /// No description provided for @sellerComplaintResponseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Response'**
+  String get sellerComplaintResponseLabel;
+
+  /// No description provided for @sellerSubmitResponseButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Response'**
+  String get sellerSubmitResponseButton;
+
+  /// No description provided for @sellerResponseSubmittedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Seller response submitted.'**
+  String get sellerResponseSubmittedNotice;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTitle;
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications yet.'**
+  String get notificationsEmpty;
+
+  /// No description provided for @notificationsMarkAllRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get notificationsMarkAllRead;
+
+  /// No description provided for @notificationsLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get notificationsLoadMore;
+
+  /// No description provided for @notificationsCustomerRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get notificationsCustomerRole;
+
+  /// No description provided for @notificationsSellerRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Seller'**
+  String get notificationsSellerRole;
+
+  /// No description provided for @notificationsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTooltip;
 }
 
 class _AppLocalizationsDelegate

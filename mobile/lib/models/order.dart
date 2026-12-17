@@ -1,4 +1,7 @@
+import 'dispute.dart';
 import 'json_helpers.dart';
+
+export 'dispute.dart' show CodDiscrepancySummary;
 
 class OrderItemSnapshot {
   const OrderItemSnapshot({
@@ -301,6 +304,9 @@ class OrderDetail {
     this.cancellationActor,
     this.cancellationReasonCode,
     this.cancellationNote,
+    this.handedOverAt,
+    this.issueWindowEndsAt,
+    this.codDiscrepancy,
     required this.createdAt,
     required this.updatedAt,
     this.items = const [],
@@ -340,6 +346,9 @@ class OrderDetail {
   final String? cancellationActor;
   final String? cancellationReasonCode;
   final String? cancellationNote;
+  final DateTime? handedOverAt;
+  final DateTime? issueWindowEndsAt;
+  final CodDiscrepancySummary? codDiscrepancy;
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<OrderItemSnapshot> items;
@@ -356,11 +365,22 @@ class OrderDetail {
 
   bool get canConfirmReceived => orderStatus == 'DELIVERED_PENDING_CONFIRM';
 
+  bool isWithinIssueWindow(DateTime now) {
+    if (orderStatus != 'DELIVERED_PENDING_CONFIRM' &&
+        orderStatus != 'COMPLETED') {
+      return false;
+    }
+    final endsAt = issueWindowEndsAt;
+    if (endsAt == null) return false;
+    return now.toUtc().isBefore(endsAt.toUtc());
+  }
+
   factory OrderDetail.fromJson(Map<String, dynamic> json) {
     final itemsRaw = (json['items'] as List<dynamic>?) ?? const [];
     final histRaw = (json['status_history'] as List<dynamic>?) ?? const [];
     final propRaw = (json['active_proposals'] as List<dynamic>?) ?? const [];
     final addrRaw = json['delivery_address_snapshot'];
+    final discrepancyRaw = json['cod_discrepancy'];
     return OrderDetail(
       id: (json['id'] as String?) ?? '',
       orderNumber: (json['order_number'] as String?) ?? '',
@@ -396,6 +416,11 @@ class OrderDetail {
       cancellationActor: json['cancellation_actor'] as String?,
       cancellationReasonCode: json['cancellation_reason_code'] as String?,
       cancellationNote: json['cancellation_note'] as String?,
+      handedOverAt: parseDateTimeOrNull(json['handed_over_at']),
+      issueWindowEndsAt: parseDateTimeOrNull(json['issue_window_ends_at']),
+      codDiscrepancy: discrepancyRaw is Map<String, dynamic>
+          ? CodDiscrepancySummary.fromJson(discrepancyRaw)
+          : null,
       createdAt: parseDateTime(json['created_at']),
       updatedAt: parseDateTime(json['updated_at']),
       items: itemsRaw

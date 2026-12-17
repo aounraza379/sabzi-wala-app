@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../state/app_state.dart';
+import '../state/notification_state.dart';
 import 'customer_shell.dart';
 import 'guest_shell.dart';
+import 'notifications_screen.dart';
 import 'seller_shell.dart';
 
 /// Main application shell with drawer (EN/UR toggle, Customer/Seller mode switcher,
@@ -69,9 +71,35 @@ class HomeShell extends StatelessWidget {
       activeShell = const CustomerShell();
     }
 
+    final showNotificationsBell =
+        appState.isAuthenticated && !appState.isLockedOut;
+    final unreadCount = showNotificationsBell
+        ? context.watch<NotificationState>().unreadCount
+        : 0;
+
     return Scaffold(
       appBar: AppBar(
         title: Text('${l10n.appTitle} — $modeTitle'),
+        actions: [
+          if (showNotificationsBell)
+            IconButton(
+              key: const Key('home_notifications_button'),
+              tooltip: l10n.notificationsTooltip,
+              icon: Badge(
+                key: const Key('notifications_unread_badge'),
+                isLabelVisible: unreadCount > 0,
+                label: Text('$unreadCount'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NotificationsScreen(),
+                  ),
+                );
+              },
+            ),
+        ],
       ),
       drawer: _AppDrawer(appState: appState),
       body: Column(
@@ -129,6 +157,9 @@ class _AppDrawer extends StatelessWidget {
                 selected: appState.mode == AppMode.customer,
                 onTap: () {
                   appState.switchMode(AppMode.customer);
+                  context
+                      .read<NotificationState>()
+                      .setTargetRole('customer', refresh: true);
                   Navigator.of(context).pop();
                 },
               ),
@@ -139,6 +170,9 @@ class _AppDrawer extends StatelessWidget {
                 selected: appState.mode == AppMode.seller,
                 onTap: () {
                   appState.switchMode(AppMode.seller);
+                  context
+                      .read<NotificationState>()
+                      .setTargetRole('seller', refresh: true);
                   Navigator.of(context).pop();
                 },
               ),
