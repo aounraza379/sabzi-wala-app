@@ -1,6 +1,8 @@
 import 'json_helpers.dart';
 import 'order.dart';
 
+export 'dispute.dart' show CodDiscrepancySummary;
+
 enum SellerOrderTab {
   newOrders('new'),
   preparing('preparing'),
@@ -675,59 +677,6 @@ class StockMovementSummary {
       quantityDelta: parseDouble(json['quantity_delta']),
       reversedMovementId: json['reversed_movement_id'] as String?,
       createdAt: parseDateTime(json['created_at']),
-    );
-  }
-}
-
-class CodDiscrepancySummary {
-  const CodDiscrepancySummary({
-    required this.id,
-    required this.orderId,
-    required this.reportedBy,
-    required this.reportedByRole,
-    required this.expectedCashPkr,
-    required this.claimedCashPkr,
-    required this.description,
-    required this.status,
-    this.adminAdjustedCashPkr,
-    this.adminVerdictNotes,
-    this.resolvedBy,
-    this.resolvedAt,
-    required this.createdAt,
-    required this.updatedAt,
-  });
-
-  final String id;
-  final String orderId;
-  final String reportedBy;
-  final String reportedByRole;
-  final double expectedCashPkr;
-  final double claimedCashPkr;
-  final String description;
-  final String status;
-  final double? adminAdjustedCashPkr;
-  final String? adminVerdictNotes;
-  final String? resolvedBy;
-  final DateTime? resolvedAt;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  factory CodDiscrepancySummary.fromJson(Map<String, dynamic> json) {
-    return CodDiscrepancySummary(
-      id: (json['id'] as String?) ?? '',
-      orderId: (json['order_id'] as String?) ?? '',
-      reportedBy: (json['reported_by'] as String?) ?? '',
-      reportedByRole: (json['reported_by_role'] as String?) ?? '',
-      expectedCashPkr: parseDouble(json['expected_cash_pkr']),
-      claimedCashPkr: parseDouble(json['claimed_cash_pkr']),
-      description: (json['description'] as String?) ?? '',
-      status: (json['status'] as String?) ?? '',
-      adminAdjustedCashPkr: parseDoubleOrNull(json['admin_adjusted_cash_pkr']),
-      adminVerdictNotes: json['admin_verdict_notes'] as String?,
-      resolvedBy: json['resolved_by'] as String?,
-      resolvedAt: parseDateTimeOrNull(json['resolved_at']),
-      createdAt: parseDateTime(json['created_at']),
-      updatedAt: parseDateTime(json['updated_at']),
     );
   }
 }

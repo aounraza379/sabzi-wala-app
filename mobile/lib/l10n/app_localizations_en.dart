@@ -757,4 +757,148 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonFieldRequired => 'Required';
+
+  @override
+  String get disputesSectionTitle => 'Disputes & Issues';
+
+  @override
+  String get issueWindowActiveNotice => '2-hour issue window is active';
+
+  @override
+  String get issueWindowExpiredNotice => 'Issue window has ended';
+
+  @override
+  String get fileComplaintButton => 'File Complaint';
+
+  @override
+  String get complaintTypeLabel => 'Complaint Type';
+
+  @override
+  String get complaintDescriptionLabel => 'Describe the issue';
+
+  @override
+  String get submitComplaintButton => 'Submit Complaint';
+
+  @override
+  String get complaintFiledTitle => 'Complaint Filed';
+
+  @override
+  String get complaintOpenNotice =>
+      'An open complaint is active on this order.';
+
+  @override
+  String get reportCodDiscrepancyButton => 'Report COD Discrepancy';
+
+  @override
+  String get claimedCashLabel => 'Actual Cash Paid (PKR)';
+
+  @override
+  String get codDiscrepancyDescriptionLabel => 'Explain the cash difference';
+
+  @override
+  String get submitCodDiscrepancyButton => 'Submit Discrepancy';
+
+  @override
+  String get codDiscrepancyTitle => 'COD Discrepancy';
+
+  @override
+  String get addCustomerNoteButton => 'Add Customer Note';
+
+  @override
+  String get customerNoteLabel => 'Your Note';
+
+  @override
+  String get submitCustomerNoteButton => 'Submit Note';
+
+  @override
+  String get evidenceAttachButton => 'Attach Evidence (<= 5 MB)';
+
+  @override
+  String evidenceAttachedCount(int count) {
+    return '$count evidence file(s) attached';
+  }
+
+  @override
+  String get evidencePreviewButton => 'Preview';
+
+  @override
+  String get evidenceDeleteButton => 'Delete';
+
+  @override
+  String get evidencePreviewDialogTitle => 'Evidence Preview';
+
+  @override
+  String get evidencePreviewReadyNotice =>
+      'Secure signed preview ready (expires in 5 min)';
+
+  @override
+  String get evidenceFileTooLargeError => 'File exceeds 5 MB limit.';
+
+  @override
+  String get evidenceUnsupportedTypeError =>
+      'Only JPEG, PNG, WebP, or PDF files are allowed.';
+
+  @override
+  String evidenceItemLabel(int index, String mimeType, int sizeKb) {
+    return 'Evidence #$index ($mimeType, $sizeKb KB)';
+  }
+
+  @override
+  String get verifiedReviewTitle => 'Leave Verified Review';
+
+  @override
+  String get reviewRatingLabel => 'Rating (1–5 stars)';
+
+  @override
+  String get reviewCommentLabel => 'Comment (optional)';
+
+  @override
+  String get submitReviewButton => 'Submit Review';
+
+  @override
+  String get reviewSubmittedNotice =>
+      'Thank you! Your verified review has been submitted.';
+
+  @override
+  String get reviewBlockedByComplaintNotice =>
+      'Reviews are paused while a complaint is open.';
+
+  @override
+  String get sellerComplaintSectionTitle => 'Dispute & Complaint Status';
+
+  @override
+  String get sellerRespondComplaintButton => 'Respond to Complaint';
+
+  @override
+  String get sellerComplaintIdLabel => 'Complaint ID';
+
+  @override
+  String get sellerComplaintResponseLabel => 'Your Response';
+
+  @override
+  String get sellerSubmitResponseButton => 'Submit Response';
+
+  @override
+  String get sellerResponseSubmittedNotice => 'Seller response submitted.';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get notificationsEmpty => 'No notifications yet.';
+
+  @override
+  String get notificationsMarkAllRead => 'Mark all read';
+
+  @override
+  String get notificationsLoadMore => 'Load more';
+
+  @override
+  String get notificationsCustomerRole => 'Customer';
+
+  @override
+  String get notificationsSellerRole => 'Seller';
+
+  @override
+  String get notificationsTooltip => 'Notifications';
 }

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/dispute.dart';
 import '../models/json_helpers.dart';
 import '../models/seller.dart';
+import '../state/dispute_review_state.dart';
 import '../state/seller_state.dart';
+import 'disputes/evidence_picker_section.dart';
 
 const List<String> kEmergencyCancelCodes = [
   'SEL_OUT_OF_STOCK',
@@ -27,9 +30,13 @@ class SellerOrderDetailScreen extends StatefulWidget {
   const SellerOrderDetailScreen({
     super.key,
     required this.orderId,
+    this.initialComplaintId,
+    this.evidencePicker,
   });
 
   final String orderId;
+  final String? initialComplaintId;
+  final EvidenceFilePicker? evidencePicker;
 
   @override
   State<SellerOrderDetailScreen> createState() =>
@@ -368,12 +375,109 @@ class _SellerOrderDetailScreenState extends State<SellerOrderDetailScreen> {
         );
   }
 
+  Future<void> _showSellerComplaintResponseDialog(
+    SellerOrderDetail order,
+    String? prefilledComplaintId,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final complaintIdCtrl = TextEditingController(
+      text: prefilledComplaintId ?? '',
+    );
+    final responseCtrl = TextEditingController();
+    final attachments = <DisputeEvidenceFileInput>[];
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(l10n.sellerRespondComplaintButton),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  key: const Key('seller_complaint_id_field'),
+                  controller: complaintIdCtrl,
+                  decoration: InputDecoration(
+                    labelText: l10n.sellerComplaintIdLabel,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const Key('seller_complaint_response_field'),
+                  controller: responseCtrl,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: l10n.sellerComplaintResponseLabel,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                EvidencePickerSection(
+                  orderId: order.id,
+                  picker: widget.evidencePicker,
+                  attachments: attachments,
+                  onAttached: (file) =>
+                      setDialogState(() => attachments.add(file)),
+                  onRemoved: (idx) =>
+                      setDialogState(() => attachments.removeAt(idx)),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              key: const Key('seller_complaint_response_submit_btn'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l10n.sellerSubmitResponseButton),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final complaintId = complaintIdCtrl.text.trim();
+      final responseText = responseCtrl.text.trim();
+      if (complaintId.isNotEmpty && responseText.isNotEmpty) {
+        final updated = await context
+            .read<DisputeReviewState>()
+            .submitSellerComplaintResponse(
+              complaintId,
+              sellerResponse: responseText,
+              evidenceFiles: List<DisputeEvidenceFileInput>.from(attachments),
+            );
+        if (updated != null && mounted) {
+          await context.read<SellerState>().loadOrderDetail(order.id);
+        }
+      }
+    }
+  }
+
+  DisputeReviewState? _maybeWatchDisputeState(BuildContext context) {
+    try {
+      return context.watch<DisputeReviewState>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final sellerState = context.watch<SellerState>();
+    final disputeState = _maybeWatchDisputeState(context);
     final order = sellerState.selectedOrder;
     final lang = Localizations.localeOf(context).languageCode;
+    final sessionComplaint =
+        order != null ? disputeState?.complaintForOrder(order.id) : null;
+    final prefilledComplaintId =
+        widget.initialComplaintId ?? sessionComplaint?.id;
+    final isDisputeBusy = disputeState?.isBusy ?? false;
 
     if (order != null && order.id == widget.orderId) {
       _hydrateCodFields(order);
@@ -475,6 +579,112 @@ class _SellerOrderDetailScreenState extends State<SellerOrderDetailScreen> {
                     ),
                     const SizedBox(height: 12),
                     _buildStateActions(context, l10n, sellerState, order),
+                    if (disputeState?.errorMessage != null) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        key: const Key('seller_dispute_error_banner'),
+                        color: Theme.of(context).colorScheme.errorContainer,
+                        child: ListTile(
+                          leading: Icon(
+                            Icons.error_outline,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onErrorContainer,
+                          ),
+                          title: Text(
+                            disputeState!.errorMessage!,
+                            style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onErrorContainer,
+                            ),
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: disputeState.clearError,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (disputeState != null &&
+                        (order.complaintOpen ||
+                            order.codDiscrepancy != null ||
+                            sessionComplaint != null ||
+                            widget.initialComplaintId != null)) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        key: const Key('seller_dispute_card'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.sellerComplaintSectionTitle,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              if (order.complaintOpen ||
+                                  sessionComplaint != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  sessionComplaint != null
+                                      ? '${l10n.complaintFiledTitle}: ${sessionComplaint.complaintType} (${sessionComplaint.status})'
+                                      : l10n.complaintOpenNotice,
+                                  key: const Key('seller_complaint_status'),
+                                ),
+                                if (sessionComplaint?.sellerResponse != null &&
+                                    sessionComplaint!
+                                        .sellerResponse!.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${l10n.sellerResponseSubmittedNotice} ${sessionComplaint.sellerResponse!}',
+                                    key: const Key('seller_response_text'),
+                                  ),
+                                ],
+                                if (sessionComplaint != null)
+                                  SubmittedEvidenceList(
+                                    evidenceFiles:
+                                        sessionComplaint.evidenceFiles,
+                                    canDelete:
+                                        sessionComplaint.status == 'OPEN',
+                                  ),
+                              ],
+                              if (order.codDiscrepancy != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  '${l10n.codDiscrepancyTitle} (${order.codDiscrepancy!.status})',
+                                  key: const Key('seller_cod_discrepancy_info'),
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                Text(
+                                  '${formatPkr(order.codDiscrepancy!.claimedCashPkr)} / ${formatPkr(order.codDiscrepancy!.expectedCashPkr)}',
+                                ),
+                                Text(order.codDiscrepancy!.description),
+                              ],
+                              if (order.complaintOpen ||
+                                  widget.initialComplaintId != null ||
+                                  sessionComplaint != null) ...[
+                                const SizedBox(height: 10),
+                                FilledButton(
+                                  key: const Key(
+                                    'seller_respond_complaint_btn',
+                                  ),
+                                  onPressed: isDisputeBusy
+                                      ? null
+                                      : () =>
+                                          _showSellerComplaintResponseDialog(
+                                            order,
+                                            prefilledComplaintId,
+                                          ),
+                                  child:
+                                      Text(l10n.sellerRespondComplaintButton),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
     );

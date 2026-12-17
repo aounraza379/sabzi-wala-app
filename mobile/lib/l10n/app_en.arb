@@ -279,5 +279,70 @@
   "commonCancel": "Cancel",
   "commonSave": "Save",
   "commonClose": "Close",
-  "commonFieldRequired": "Required"
+  "commonFieldRequired": "Required",
+  "disputesSectionTitle": "Disputes & Issues",
+  "issueWindowActiveNotice": "2-hour issue window is active",
+  "issueWindowExpiredNotice": "Issue window has ended",
+  "fileComplaintButton": "File Complaint",
+  "complaintTypeLabel": "Complaint Type",
+  "complaintDescriptionLabel": "Describe the issue",
+  "submitComplaintButton": "Submit Complaint",
+  "complaintFiledTitle": "Complaint Filed",
+  "complaintOpenNotice": "An open complaint is active on this order.",
+  "reportCodDiscrepancyButton": "Report COD Discrepancy",
+  "claimedCashLabel": "Actual Cash Paid (PKR)",
+  "codDiscrepancyDescriptionLabel": "Explain the cash difference",
+  "submitCodDiscrepancyButton": "Submit Discrepancy",
+  "codDiscrepancyTitle": "COD Discrepancy",
+  "addCustomerNoteButton": "Add Customer Note",
+  "customerNoteLabel": "Your Note",
+  "submitCustomerNoteButton": "Submit Note",
+  "evidenceAttachButton": "Attach Evidence (<= 5 MB)",
+  "evidenceAttachedCount": "{count} evidence file(s) attached",
+  "@evidenceAttachedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "evidencePreviewButton": "Preview",
+  "evidenceDeleteButton": "Delete",
+  "evidencePreviewDialogTitle": "Evidence Preview",
+  "evidencePreviewReadyNotice": "Secure signed preview ready (expires in 5 min)",
+  "evidenceFileTooLargeError": "File exceeds 5 MB limit.",
+  "evidenceUnsupportedTypeError": "Only JPEG, PNG, WebP, or PDF files are allowed.",
+  "evidenceItemLabel": "Evidence #{index} ({mimeType}, {sizeKb} KB)",
+  "@evidenceItemLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "mimeType": {
+        "type": "String"
+      },
+      "sizeKb": {
+        "type": "int"
+      }
+    }
+  },
+  "verifiedReviewTitle": "Leave Verified Review",
+  "reviewRatingLabel": "Rating (1–5 stars)",
+  "reviewCommentLabel": "Comment (optional)",
+  "submitReviewButton": "Submit Review",
+  "reviewSubmittedNotice": "Thank you! Your verified review has been submitted.",
+  "reviewBlockedByComplaintNotice": "Reviews are paused while a complaint is open.",
+  "sellerComplaintSectionTitle": "Dispute & Complaint Status",
+  "sellerRespondComplaintButton": "Respond to Complaint",
+  "sellerComplaintIdLabel": "Complaint ID",
+  "sellerComplaintResponseLabel": "Your Response",
+  "sellerSubmitResponseButton": "Submit Response",
+  "sellerResponseSubmittedNotice": "Seller response submitted.",
+  "notificationsTitle": "Notifications",
+  "notificationsEmpty": "No notifications yet.",
+  "notificationsMarkAllRead": "Mark all read",
+  "notificationsLoadMore": "Load more",
+  "notificationsCustomerRole": "Customer",
+  "notificationsSellerRole": "Seller",
+  "notificationsTooltip": "Notifications"
 }

@@ -24,6 +24,7 @@ class AppState extends ChangeNotifier {
 
   ApiClient get apiClient => _apiClient;
   Future<void> Function()? onSignedIn;
+  Future<void> Function()? onBeforeSignOut;
   VoidCallback? onSignedOut;
 
   AppMode _mode = AppMode.guest;
@@ -284,6 +285,11 @@ class AppState extends ChangeNotifier {
     _isBusy = true;
     notifyListeners();
     try {
+      try {
+        await onBeforeSignOut?.call();
+      } catch (_) {
+        // Never block sign-out if pre-signout cleanup fails.
+      }
       await _authService.signOut();
       _authMe = null;
       _isAnonymized = false;
