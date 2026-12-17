@@ -100,14 +100,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customerHomeSubtitle =>
-      'Fresh vegetables from nearby Faisalabad sellers — coming in the next milestone.';
+      'Fresh vegetables from verified Faisalabad sellers, delivered to your door.';
 
   @override
   String get sellerHomeTitle => 'Seller Dashboard';
 
   @override
   String get sellerHomeSubtitle =>
-      'Your verified shop is active. Catalogue and order tools are coming soon.';
+      'Your verified shop is active. Manage listings, availability, and orders.';
 
   @override
   String get sellerOnboardingTitle => 'Become a Seller';

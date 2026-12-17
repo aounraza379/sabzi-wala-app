@@ -275,7 +275,7 @@ abstract class AppLocalizations {
   /// No description provided for @customerHomeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Fresh vegetables from nearby Faisalabad sellers — coming in the next milestone.'**
+  /// **'Fresh vegetables from verified Faisalabad sellers, delivered to your door.'**
   String get customerHomeSubtitle;
 
   /// No description provided for @sellerHomeTitle.
@@ -287,7 +287,7 @@ abstract class AppLocalizations {
   /// No description provided for @sellerHomeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Your verified shop is active. Catalogue and order tools are coming soon.'**
+  /// **'Your verified shop is active. Manage listings, availability, and orders.'**
   String get sellerHomeSubtitle;
 
   /// No description provided for @sellerOnboardingTitle.

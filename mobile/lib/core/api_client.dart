@@ -25,12 +25,11 @@ class ApiClient {
     required String baseUrl,
     required this._tokenProvider,
     http.Client? httpClient,
-    SignedUrlUploader? signedUrlUploader,
+    this._signedUrlUploader,
   })  : _baseUrl = baseUrl.endsWith('/')
             ? baseUrl.substring(0, baseUrl.length - 1)
             : baseUrl,
-        _httpClient = httpClient ?? http.Client(),
-        _signedUrlUploader = signedUrlUploader;
+        _httpClient = httpClient ?? http.Client();
 
   final String _baseUrl;
   final TokenProvider _tokenProvider;
@@ -715,11 +714,11 @@ class ApiClient {
   }) async {
     final headers = await _buildHeaders(hasBody: true);
     final payload = <String, dynamic>{
-      if (shopNameEn != null) 'shop_name_en': shopNameEn,
-      if (shopNameUr != null) 'shop_name_ur': shopNameUr,
-      if (contactPhone != null) 'contact_phone': contactPhone,
-      if (pickupEnabled != null) 'pickup_enabled': pickupEnabled,
-      if (deliveryEnabled != null) 'delivery_enabled': deliveryEnabled,
+      'shop_name_en': ?shopNameEn,
+      'shop_name_ur': ?shopNameUr,
+      'contact_phone': ?contactPhone,
+      'pickup_enabled': ?pickupEnabled,
+      'delivery_enabled': ?deliveryEnabled,
       if (defaultDeliveryFeePkr != null)
         'default_delivery_fee_pkr': defaultDeliveryFeePkr.toStringAsFixed(2),
       if (maxDeliveryRadiusKm != null)
@@ -747,19 +746,18 @@ class ApiClient {
   }) async {
     final headers = await _buildHeaders(hasBody: true);
     final payload = <String, dynamic>{
-      if (isManuallyOpen != null) 'is_manually_open': isManuallyOpen,
+      'is_manually_open': ?isManuallyOpen,
       if (clearTempClosedUntil)
         'temp_closed_until': null
       else if (tempClosedUntil != null)
         'temp_closed_until': tempClosedUntil.toUtc().toIso8601String(),
-      if (tempCloseReason != null) 'temp_close_reason': tempCloseReason,
+      'temp_close_reason': ?tempCloseReason,
       if (clearVacation) ...{
         'vacation_start_date': null,
         'vacation_end_date': null,
       } else ...{
-        if (vacationStartDate != null)
-          'vacation_start_date': vacationStartDate,
-        if (vacationEndDate != null) 'vacation_end_date': vacationEndDate,
+        'vacation_start_date': ?vacationStartDate,
+        'vacation_end_date': ?vacationEndDate,
       },
     };
     final response = await _httpClient.patch(
@@ -858,10 +856,10 @@ class ApiClient {
   }) async {
     final headers = await _buildHeaders(hasBody: true);
     final payload = <String, dynamic>{
-      if (nameEn != null) 'name_en': nameEn,
-      if (nameUr != null) 'name_ur': nameUr,
-      if (displayOrder != null) 'display_order': displayOrder,
-      if (isActive != null) 'is_active': isActive,
+      'name_en': ?nameEn,
+      'name_ur': ?nameUr,
+      'display_order': ?displayOrder,
+      'is_active': ?isActive,
     };
     final response = await _httpClient.patch(
       _uri('/api/v1/seller/categories/$categoryId'),
@@ -1027,15 +1025,15 @@ class ApiClient {
   }) async {
     final headers = await _buildHeaders(hasBody: true);
     final payload = <String, dynamic>{
-      if (sellerCategoryId != null) 'seller_category_id': sellerCategoryId,
-      if (titleEn != null) 'title_en': titleEn,
-      if (titleUr != null) 'title_ur': titleUr,
+      'seller_category_id': ?sellerCategoryId,
+      'title_en': ?titleEn,
+      'title_ur': ?titleUr,
       if (pricePkr != null) 'price_pkr': pricePkr.toStringAsFixed(2),
-      if (unitType != null) 'unit_type': unitType,
-      if (customUnitLabel != null) 'custom_unit_label': customUnitLabel,
-      if (stockMode != null) 'stock_mode': stockMode,
+      'unit_type': ?unitType,
+      'custom_unit_label': ?customUnitLabel,
+      'stock_mode': ?stockMode,
       if (stockQty != null) 'stock_qty': stockQty.toStringAsFixed(3),
-      if (sellerIsAvailable != null) 'seller_is_available': sellerIsAvailable,
+      'seller_is_available': ?sellerIsAvailable,
     };
     final response = await _httpClient.patch(
       _uri('/api/v1/seller/listings/$listingId'),
@@ -1125,7 +1123,7 @@ class ApiClient {
       _uri('/api/v1/seller/orders/$orderId/accept'),
       headers: headers,
       body: jsonEncode({
-        if (etaMinutes != null) 'eta_minutes': etaMinutes,
+        'eta_minutes': ?etaMinutes,
       }),
     );
     return SellerOrderDetail.fromJson(_decodeJsonObject(response));
@@ -1177,8 +1175,7 @@ class ApiClient {
       _uri('/api/v1/seller/orders/$orderId/dispatch'),
       headers: headers,
       body: jsonEncode({
-        if (revisedEtaMinutes != null)
-          'revised_eta_minutes': revisedEtaMinutes,
+        'revised_eta_minutes': ?revisedEtaMinutes,
       }),
     );
     return SellerOrderDetail.fromJson(_decodeJsonObject(response));
@@ -1235,7 +1232,7 @@ class ApiClient {
       body: jsonEncode({
         'unavailable_items': unavailableItems,
         'accept_remaining_if_placed': acceptRemainingIfPlaced,
-        if (etaMinutes != null) 'eta_minutes': etaMinutes,
+        'eta_minutes': ?etaMinutes,
         if (reasonNote != null && reasonNote.trim().isNotEmpty)
           'reason_note': reasonNote.trim(),
       }),

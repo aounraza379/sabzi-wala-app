@@ -1,15 +1,27 @@
-# Sabzi Wala — Backend API & Worker
+# Sabzi Wala — Full-Stack Marketplace
 
-Hyperlocal Cash-on-Delivery (COD) marketplace backend for fresh produce in Faisalabad, Pakistan (FastAPI + PostgreSQL/Supabase + Async Worker).
+Hyperlocal Cash-on-Delivery (COD) marketplace for fresh produce in Faisalabad, Pakistan.
+
+The repository contains three coordinated applications backed by Supabase (PostgreSQL + Auth + Storage) and Firebase Cloud Messaging (FCM):
+
+- **Backend API & Async Worker (`backend/`):** FastAPI (Python 3.11), raw parameterized SQLAlchemy (`sabziwala_api_role`), `READ COMMITTED` transactions, single-worker timer/outbox/monitor/reconciliation daemon, and `pytest -n 4` suite.
+- **Admin Web Dashboard (`admin/`):** React 19 + TypeScript + Vite SPA for `operational_admin` and `super_admin` moderation, verification, escalations, disputes, taxonomy, and audit logs.
+- **Unified Mobile App (`mobile/`):** Flutter (Material 3) supporting Guest, Customer, and Seller modes in English (LTR) and Urdu (RTL).
+
+---
 
 ## Prerequisites
 
-- **Python 3.11** (Windows or Linux/macOS)
-- A Supabase PostgreSQL project with `.env` configured (see `.env.example`)
-- Runtime database role `sabziwala_api_role` (provisioned by `backend/migrate.py`)
+- **Python 3.11** (Backend API, Worker, DB/API/Worker tests)
+- **Node.js 20+ & npm** (Admin Web Dashboard)
+- **Flutter SDK** (`>=3.13.5 <4.0.0` Dart SDK; Mobile app)
+- **Supabase Project** (PostgreSQL, Auth JWKS, and private Storage buckets `verification-docs` and `dispute-evidence`)
 
-## 1. Environment Setup
+---
 
+## 1. Backend API & Worker (`backend/`)
+
+### Environment & Dependencies
 Create `.env` from `.env.example` and fill in your Supabase URL, keys, `DATABASE_URL` (`sabziwala_api_role`), and `MIGRATION_DATABASE_URL` (owner connection, used only for migrations and test teardown).
 
 **Windows PowerShell:**
@@ -24,16 +36,13 @@ cp .env.example .env
 python3 -m pip install -r backend/requirements.txt
 ```
 
-## 2. Database Migrations
-
-Apply migrations `001`–`007` (uses `MIGRATION_DATABASE_URL` only):
-
+### Database Migrations (`001`–`007`)
+Applies all 37 tables, RLS policies, `sabziwala_api_role`, and `SECURITY DEFINER` stock trigger using `MIGRATION_DATABASE_URL`:
 ```powershell
 python backend/migrate.py
 ```
 
-## 3. Run the API Server
-
+### Run the FastAPI Server
 **Windows PowerShell:**
 ```powershell
 cd backend; python -m uvicorn app.main:app --reload
@@ -48,9 +57,8 @@ Health checks:
 - `GET http://127.0.0.1:8000/health`
 - `GET http://127.0.0.1:8000/health/db` (verifies `db_role == "sabziwala_api_role"`)
 
-## 4. Run the Background Worker
-
-Runs scheduled order timers (`scheduled_jobs`), notification outbox dispatch (`notification_outbox` -> FCM), SLA monitors, and anonymization reconciliation:
+### Run the Background Worker
+Processes order timers (`scheduled_jobs`), notification outbox (`notification_outbox` -> FCM HTTP v1), 60s SLA monitors, and anonymization reconciliation under a single-worker lockfile:
 
 **Windows PowerShell:**
 ```powershell
@@ -62,42 +70,20 @@ cd backend; python -m app.worker
 cd backend && python3 -m app.worker
 ```
 
-## 5. Operational CLI Commands
+### Operational CLI & Demo Scripts
+- **Seed initial `super_admin` (idempotent):**
+  ```powershell
+  python scripts/seed_super_admin.py --user-id <SUPABASE_AUTH_UUID> --email admin@sabziwala.pk
+  ```
+- **Reconcile pending account anonymizations:**
+  - Windows PowerShell: `cd backend; python -m app.ops.reconcile_anonymization --all`
+  - POSIX: `cd backend && python3 -m app.ops.reconcile_anonymization --all`
+- **Run full rolled-back backend E2E demo (zero persisted rows):**
+  ```powershell
+  python scripts/run_backend_demo.py
+  ```
 
-### Seed initial `super_admin` (idempotent)
-```powershell
-python scripts/seed_super_admin.py --user-id <SUPABASE_AUTH_UUID> --email admin@sabziwala.pk
-```
-*(Alternatively set `SUPER_ADMIN_USER_ID` and `SUPER_ADMIN_EMAIL` in the environment.)*
-
-### Reconcile pending account anonymizations
-**Windows PowerShell:**
-```powershell
-cd backend; python -m app.ops.reconcile_anonymization --all
-```
-
-**macOS / Linux (POSIX):**
-```bash
-cd backend && python3 -m app.ops.reconcile_anonymization --all
-```
-
-## 6. Run the End-to-End Backend Demo
-
-Executes the full 3-stage marketplace lifecycle (Guest Discovery -> Seller Onboarding & Admin Approval -> Customer Checkout, COD Handover & Verified Review).
-
-By default, it runs directly against the ASGI app inside a rolled-back database transaction so **zero rows persist** in Supabase:
-
-```powershell
-python scripts/run_backend_demo.py
-```
-
-Optional live-server mode:
-```powershell
-python scripts/run_backend_demo.py --base-url http://127.0.0.1:8000 --seller-token <JWT> --admin-token <JWT> --customer-token <JWT>
-```
-
-## 7. Run the Test Suite (Parallel `pytest -n 4`)
-
+### Run Backend Tests (`pytest -n 4`)
 **Windows PowerShell:**
 ```powershell
 python -m pytest -n 4 --basetemp=E:\pytest_tmp tests/api tests/db tests/worker
@@ -110,7 +96,100 @@ python3 -m pytest -n 4 --basetemp=/tmp/pytest_tmp tests/api tests/db tests/worke
 rm -rf /tmp/pytest_tmp
 ```
 
-Smoke-check app import:
-```powershell
-cd backend; python -c "import app.main"
+Import smoke-check:
+- Windows PowerShell: `cd backend; python -c "import app.main"`
+- POSIX: `cd backend && python3 -c "import app.main"`
+
+---
+
+## 2. Admin Web Dashboard (`admin/`)
+
+### Environment Setup
+Create `admin/.env` (never commit secrets) with:
+```env
+VITE_API_BASE_URL=http://127.0.0.1:8000
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
 ```
+
+### Install, Run & Build
+**Windows PowerShell:**
+```powershell
+cd admin; npm install
+cd admin; npm run dev
+cd admin; npm run build
+```
+
+**macOS / Linux (POSIX):**
+```bash
+cd admin && npm install
+cd admin && npm run dev
+cd admin && npm run build
+```
+
+### Run Admin Tests (Vitest)
+**Windows PowerShell:**
+```powershell
+cd admin; npx vitest run
+```
+
+**macOS / Linux (POSIX):**
+```bash
+cd admin && npx vitest run
+```
+
+---
+
+## 3. Unified Flutter Mobile App (`mobile/`)
+
+### Generate Localizations & Install Packages
+**Windows PowerShell:**
+```powershell
+$env:TEMP = "E:\flutter_tmp"; $env:TMP = "E:\flutter_tmp"
+cd mobile; flutter pub get
+cd mobile; flutter gen-l10n
+```
+
+**macOS / Linux (POSIX):**
+```bash
+cd mobile && flutter pub get && flutter gen-l10n
+```
+
+### Run on Emulator / Device (`--dart-define`)
+Android emulator reaches host `localhost:8000` via `http://10.0.2.2:8000` (the default `API_BASE_URL`).
+
+**Windows PowerShell:**
+```powershell
+cd mobile; flutter run `
+  --dart-define=API_BASE_URL=http://10.0.2.2:8000 `
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co `
+  --dart-define=SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+```
+
+**macOS / Linux (POSIX):**
+```bash
+cd mobile && flutter run \
+  --dart-define=API_BASE_URL=http://10.0.2.2:8000 \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+```
+
+### Analyze & Run Mobile Tests
+**Windows PowerShell:**
+```powershell
+$env:TEMP = "E:\flutter_tmp"; $env:TMP = "E:\flutter_tmp"
+cd mobile; flutter analyze
+cd mobile; flutter test -r expanded
+```
+
+**macOS / Linux (POSIX):**
+```bash
+cd mobile && flutter analyze && flutter test -r expanded
+```
+
+---
+
+## Additional Documentation
+
+- [DEPLOYMENT.md](DEPLOYMENT.md) — Production deployment runbook (Supabase, FastAPI + Worker, Admin Web, Flutter Android release, and pre-launch checklist).
+- [FYP_FINAL_REPORT.md](FYP_FINAL_REPORT.md) — System architecture summary, M0–M20 milestone & test-suite matrix, MVP cut-line exclusions, and manual PRD verification checklist.
