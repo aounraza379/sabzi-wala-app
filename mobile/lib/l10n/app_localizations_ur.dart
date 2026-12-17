@@ -101,14 +101,14 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get customerHomeSubtitle =>
-      'فیصل آباد کے قریبی دکانداروں سے تازہ سبزیاں — اگلے مرحلے میں دستیاب ہوں گی۔';
+      'فیصل آباد کے تصدیق شدہ دکانداروں سے تازہ سبزیاں، آپ کے دروازے تک۔';
 
   @override
   String get sellerHomeTitle => 'سیلر ڈیش بورڈ';
 
   @override
   String get sellerHomeSubtitle =>
-      'آپ کی تصدیق شدہ دکان فعال ہے۔ کیٹلاگ اور آرڈر ٹولز جلد آ رہے ہیں۔';
+      'آپ کی تصدیق شدہ دکان فعال ہے۔ مصنوعات، دستیابی اور آرڈرز کا انتظام کریں۔';
 
   @override
   String get sellerOnboardingTitle => 'سیلر بنیں';
