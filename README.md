@@ -43,19 +43,21 @@ python backend/migrate.py
 ```
 
 ### Run the FastAPI Server
-**Windows PowerShell:**
+> **Windows tip:** Always run `python -m uvicorn` (not bare `uvicorn`), because Windows Application Control can block pip-generated `.exe` launchers. Use `--host 0.0.0.0` so a physical Android phone on the same Wi-Fi can reach the API.
+
+**Windows PowerShell (recommended for Admin + Phone on same Wi-Fi):**
 ```powershell
-cd backend; python -m uvicorn app.main:app --reload
+cd backend; python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 **macOS / Linux (POSIX):**
 ```bash
-cd backend && python3 -m uvicorn app.main:app --reload
+cd backend && python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Health checks:
-- `GET http://127.0.0.1:8000/health`
-- `GET http://127.0.0.1:8000/health/db` (verifies `db_role == "sabziwala_api_role"`)
+- Local PC: `GET http://127.0.0.1:8000/health` and `GET http://127.0.0.1:8000/health/db` (verifies `db_role == "sabziwala_api_role"`)
+- Phone on same Wi-Fi: `GET http://<YOUR_PC_WIFI_IP>:8000/health` (find your IP with `ipconfig`)
 
 ### Run the Background Worker
 Processes order timers (`scheduled_jobs`), notification outbox (`notification_outbox` -> FCM HTTP v1), 60s SLA monitors, and anonymization reconciliation under a single-worker lockfile:
@@ -75,6 +77,11 @@ cd backend && python3 -m app.worker
   ```powershell
   python scripts/seed_super_admin.py --user-id <SUPABASE_AUTH_UUID> --email admin@sabziwala.pk
   ```
+- **Seed demo test accounts + sample shops (idempotent; password `Demo@12345`):**
+  ```powershell
+  python scripts/seed_demo_accounts.py
+  ```
+  Creates `customer1@sabziwala.demo`, `customer2@sabziwala.demo`, `seller1@sabziwala.demo` (verified), `seller2@sabziwala.demo` (verified), `seller3@sabziwala.demo` (pending verification), `admin1@sabziwala.demo`, and `superadmin@sabziwala.demo`.
 - **Reconcile pending account anonymizations:**
   - Windows PowerShell: `cd backend; python -m app.ops.reconcile_anonymization --all`
   - POSIX: `cd backend && python3 -m app.ops.reconcile_anonymization --all`
@@ -173,6 +180,15 @@ cd mobile && flutter run \
   --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
 ```
+
+### Cloud Android APK Build (No Android Studio Required)
+If you don't have Android Studio installed locally, `.github/workflows/android-apk.yml` builds a downloadable release `.apk` on GitHub Actions:
+1. In GitHub **Settings → Secrets and variables → Actions**, add:
+   - Secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+   - Variable: `API_BASE_URL` (e.g. `http://<YOUR_PC_STATIC_WIFI_IP>:8000` or your hosted HTTPS backend URL)
+2. Go to **Actions → Build Android APK → Run workflow** (or push to `main` / `task-*`).
+3. Download the `sabzi-wala-apk` artifact, unzip `app-release.apk`, and install on your Android phone.
+4. *(Home Wi-Fi tip)* Give your PC a **fixed/static IPv4 address** in Windows Wi-Fi settings (or router DHCP reservation) so the IP baked into the APK does not change when your router renews leases.
 
 ### Analyze & Run Mobile Tests
 **Windows PowerShell:**
