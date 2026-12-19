@@ -761,14 +761,56 @@ abstract class AppLocalizations {
   /// No description provided for @landmarkField.
   ///
   /// In en, this message translates to:
-  /// **'Landmark (optional)'**
+  /// **'Nearby Famous Place (Optional)'**
   String get landmarkField;
+
+  /// No description provided for @landmarkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Near D-Ground Park or Jamia Masjid'**
+  String get landmarkHint;
 
   /// No description provided for @saveAddressButton.
   ///
   /// In en, this message translates to:
   /// **'Save Address'**
   String get saveAddressButton;
+
+  /// No description provided for @editAddressButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Address'**
+  String get editAddressButton;
+
+  /// No description provided for @deleteAddressButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Address'**
+  String get deleteAddressButton;
+
+  /// No description provided for @deleteAddressConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this address?'**
+  String get deleteAddressConfirmTitle;
+
+  /// No description provided for @deleteAddressConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This saved address will be removed from your account.'**
+  String get deleteAddressConfirmBody;
+
+  /// No description provided for @addressSavedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Address saved.'**
+  String get addressSavedSuccess;
+
+  /// No description provided for @addressDeletedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Address deleted.'**
+  String get addressDeletedSuccess;
 
   /// No description provided for @contactPhoneLabel.
   ///
@@ -785,7 +827,7 @@ abstract class AppLocalizations {
   /// No description provided for @invalidPhoneError.
   ///
   /// In en, this message translates to:
-  /// **'Enter a valid Pakistani mobile number (03XXXXXXXXX or +923XXXXXXXXX).'**
+  /// **'Enter a valid Pakistan mobile number (e.g. 03001234567)'**
   String get invalidPhoneError;
 
   /// No description provided for @unavailablePrefTitle.
@@ -1789,6 +1831,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications'**
   String get notificationsTooltip;
+
+  /// No description provided for @choosePhotoSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Photo Source'**
+  String get choosePhotoSourceTitle;
+
+  /// No description provided for @takePhotoCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Photo (Camera)'**
+  String get takePhotoCamera;
+
+  /// No description provided for @chooseFromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from Gallery'**
+  String get chooseFromGallery;
+
+  /// No description provided for @docTypeShopfront.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop Photo (Recommended)'**
+  String get docTypeShopfront;
+
+  /// No description provided for @docTypeUtilityBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop Utility Bill'**
+  String get docTypeUtilityBill;
+
+  /// No description provided for @docTypeCnicFront.
+  ///
+  /// In en, this message translates to:
+  /// **'CNIC Front (Optional)'**
+  String get docTypeCnicFront;
+
+  /// No description provided for @docTypeCnicBack.
+  ///
+  /// In en, this message translates to:
+  /// **'CNIC Back (Optional)'**
+  String get docTypeCnicBack;
+
+  /// No description provided for @docTypeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other Document'**
+  String get docTypeOther;
+
+  /// No description provided for @shopAddressTooShortError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a complete shop address (at least 5 characters).'**
+  String get shopAddressTooShortError;
+
+  /// No description provided for @sellerDispatchConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm dispatching this order for delivery?'**
+  String get sellerDispatchConfirmBody;
+
+  /// No description provided for @profileMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Profile'**
+  String get profileMenuTitle;
+
+  /// No description provided for @profileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile & Settings'**
+  String get profileTitle;
+
+  /// No description provided for @profileSavedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile updated.'**
+  String get profileSavedSuccess;
+
+  /// No description provided for @savedAddressesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Addresses'**
+  String get savedAddressesTitle;
+
+  /// No description provided for @noSavedAddresses.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved addresses yet.'**
+  String get noSavedAddresses;
+
+  /// No description provided for @helpSupportMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & Support'**
+  String get helpSupportMenuTitle;
+
+  /// No description provided for @helpSupportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & Support'**
+  String get helpSupportTitle;
+
+  /// No description provided for @helpFaq1Q.
+  ///
+  /// In en, this message translates to:
+  /// **'How do I pay for my order?'**
+  String get helpFaq1Q;
+
+  /// No description provided for @helpFaq1A.
+  ///
+  /// In en, this message translates to:
+  /// **'All orders on Sabzi Wala are Cash on Delivery (COD). Pay the rider or shopkeeper in cash when you receive your fresh produce.'**
+  String get helpFaq1A;
+
+  /// No description provided for @helpFaq2Q.
+  ///
+  /// In en, this message translates to:
+  /// **'What if an item is damaged or missing?'**
+  String get helpFaq2Q;
+
+  /// No description provided for @helpFaq2A.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your delivered order within 2 hours and tap File Complaint or Report COD Discrepancy. Our team will review it promptly.'**
+  String get helpFaq2A;
+
+  /// No description provided for @helpFaq3Q.
+  ///
+  /// In en, this message translates to:
+  /// **'How do I become a verified seller?'**
+  String get helpFaq3Q;
+
+  /// No description provided for @helpFaq3A.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to Seller Mode from the menu, fill in your shop details, and upload a clear photo of your shopfront. Our team reviews applications quickly.'**
+  String get helpFaq3A;
+
+  /// No description provided for @helpSupportContactTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact Support'**
+  String get helpSupportContactTitle;
+
+  /// No description provided for @helpSupportContactBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone / WhatsApp: +92 300 0000000\nEmail: support@sabziwala.pk\nHours: 8:00 AM – 10:00 PM (PKT)'**
+  String get helpSupportContactBody;
 }
 
 class _AppLocalizationsDelegate

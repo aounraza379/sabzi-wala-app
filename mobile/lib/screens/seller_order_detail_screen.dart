@@ -139,17 +139,22 @@ class _SellerOrderDetailScreenState extends State<SellerOrderDetailScreen> {
 
   Future<void> _showDispatchDialog(SellerOrderDetail order) async {
     final l10n = AppLocalizations.of(context);
-    final etaCtrl = TextEditingController();
+    final requiresRevisedEta =
+        order.deliveryStatus == 'MISSED_SLOT_REVISED_ETA';
+    String etaText = '';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.sellerDispatchOrder),
-        content: TextField(
-          key: const Key('dispatch_eta_field'),
-          controller: etaCtrl,
-          decoration: InputDecoration(labelText: l10n.sellerRevisedEtaLabel),
-          keyboardType: TextInputType.number,
-        ),
+        content: requiresRevisedEta
+            ? TextField(
+                key: const Key('dispatch_eta_field'),
+                onChanged: (v) => etaText = v,
+                decoration:
+                    InputDecoration(labelText: l10n.sellerRevisedEtaLabel),
+                keyboardType: TextInputType.number,
+              )
+            : Text(l10n.sellerDispatchConfirmBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -164,7 +169,7 @@ class _SellerOrderDetailScreenState extends State<SellerOrderDetailScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final eta = int.tryParse(etaCtrl.text.trim());
+    final eta = requiresRevisedEta ? int.tryParse(etaText.trim()) : null;
     await context
         .read<SellerState>()
         .dispatchOrder(order.id, revisedEtaMinutes: eta);

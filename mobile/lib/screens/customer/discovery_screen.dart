@@ -175,42 +175,60 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: DropdownButtonFormField<String?>(
-                      key: const Key('area_dropdown'),
-                      isExpanded: true,
-                      initialValue: customerState.selectedArea?.id,
-                      decoration: InputDecoration(
-                        labelText: l10n.areaLabel,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                      ),
-                      items: [
-                        DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text(l10n.allAreasLabel),
-                        ),
-                        ...customerState.areas.map(
-                          (a) => DropdownMenuItem<String?>(
-                            value: a.id,
-                            child: Text(
-                              a.localizedName(lang),
-                              overflow: TextOverflow.ellipsis,
+                    child: Builder(
+                      builder: (context) {
+                        final isDelivery =
+                            customerState.fulfilmentType == 'DELIVERY';
+                        final effectiveAreaId = isDelivery
+                            ? (customerState.areas.any(
+                                    (a) => a.id == customerState.selectedArea?.id)
+                                ? customerState.selectedArea?.id
+                                : (customerState.areas.isNotEmpty
+                                    ? customerState.areas.first.id
+                                    : null))
+                            : (customerState.areas.any(
+                                    (a) => a.id == customerState.selectedArea?.id)
+                                ? customerState.selectedArea?.id
+                                : null);
+                        return DropdownButtonFormField<String?>(
+                          key: const Key('area_dropdown'),
+                          isExpanded: true,
+                          initialValue: effectiveAreaId,
+                          decoration: InputDecoration(
+                            labelText: l10n.areaLabel,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
                             ),
                           ),
-                        ),
-                      ],
-                      onChanged: (areaId) {
-                        if (areaId == null) {
-                          customerState.selectArea(null);
-                        } else {
-                          final area = customerState.areas.firstWhere(
-                            (a) => a.id == areaId,
-                          );
-                          customerState.selectArea(area);
-                        }
+                          items: [
+                            if (!isDelivery)
+                              DropdownMenuItem<String?>(
+                                value: null,
+                                child: Text(l10n.allAreasLabel),
+                              ),
+                            ...customerState.areas.map(
+                              (a) => DropdownMenuItem<String?>(
+                                value: a.id,
+                                child: Text(
+                                  a.localizedName(lang),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: (areaId) {
+                            if (areaId == null) {
+                              customerState.selectArea(null);
+                            } else {
+                              final area = customerState.areas.firstWhere(
+                                (a) => a.id == areaId,
+                              );
+                              customerState.selectArea(area);
+                            }
+                          },
+                        );
                       },
                     ),
                   ),
@@ -265,12 +283,13 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                         customerState.setFulfilmentType('PICKUP'),
                   ),
                   const Spacer(),
-                  FilterChip(
-                    key: const Key('city_wide_toggle'),
-                    label: Text(l10n.cityWideLabel),
-                    selected: customerState.cityWide,
-                    onSelected: (v) => customerState.setCityWide(v),
-                  ),
+                  if (customerState.fulfilmentType == 'PICKUP')
+                    FilterChip(
+                      key: const Key('city_wide_toggle'),
+                      label: Text(l10n.cityWideLabel),
+                      selected: customerState.cityWide,
+                      onSelected: (v) => customerState.setCityWide(v),
+                    ),
                 ],
               ),
               const SizedBox(height: 8),

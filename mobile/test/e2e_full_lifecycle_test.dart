@@ -768,6 +768,12 @@ void main() {
 
         expect(backend.cartMergeCalled, isTrue);
         expect(backend.deviceTokenRegistered, isTrue);
+        // Seller account defaults to Seller Mode on sign-in; switch to Customer Mode for checkout
+        expect(deps.appState.mode, AppMode.seller);
+        await tester.tap(find.byTooltip('Open navigation menu'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('drawer_customer_mode')));
+        await tester.pumpAndSettle();
 
         // 3. Open Cart -> Proceed to Checkout -> COD IMMEDIATE with Idempotency-Key
         await tester.tap(find.byKey(const Key('nav_cart')));
@@ -1010,6 +1016,15 @@ void main() {
 
         // Sign Out -> DELETE device token MUST run before Auth signOut()
         await tester.tap(find.byIcon(Icons.menu));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('drawer_sign_out')),
+          100,
+          scrollable: find.descendant(
+            of: find.byType(Drawer),
+            matching: find.byType(Scrollable),
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('drawer_sign_out')));
         await tester.pumpAndSettle();

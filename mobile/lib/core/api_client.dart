@@ -464,6 +464,47 @@ class ApiClient {
     return SavedAddress.fromJson(_decodeJsonObject(response));
   }
 
+  /// `PATCH /api/v1/account/addresses/{address_id}`
+  Future<SavedAddress> updateAddress(
+    String addressId, {
+    String? cityId,
+    String? areaId,
+    String? label,
+    String? streetAddress,
+    String? landmark,
+    double? lat,
+    double? lng,
+    bool? isDefault,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final payload = <String, dynamic>{
+      'city_id': ?cityId,
+      'area_id': ?areaId,
+      'label': ?label,
+      'street_address': ?streetAddress,
+      'landmark': ?landmark,
+      'lat': ?lat,
+      'lng': ?lng,
+      'is_default': ?isDefault,
+    };
+    final response = await _httpClient.patch(
+      _uri('/api/v1/account/addresses/$addressId'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+    return SavedAddress.fromJson(_decodeJsonObject(response));
+  }
+
+  /// `DELETE /api/v1/account/addresses/{address_id}`
+  Future<void> deleteAddress(String addressId) async {
+    final headers = await _buildHeaders();
+    final response = await _httpClient.delete(
+      _uri('/api/v1/account/addresses/$addressId'),
+      headers: headers,
+    );
+    _decodeJsonObject(response);
+  }
+
   /// `POST /api/v1/orders`
   Future<OrderDetail> createOrder({
     required String sellerId,

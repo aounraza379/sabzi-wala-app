@@ -3,7 +3,10 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/validators.dart';
 import '../../l10n/app_localizations.dart';
+import '../../models/address.dart';
+import '../../models/discovery.dart';
 import '../../models/json_helpers.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
@@ -19,9 +22,384 @@ String _generateUuidV4() {
   return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
 }
 
-bool _isValidPkPhone(String raw) {
-  final cleaned = raw.trim().replaceAll(RegExp(r'[\s\-()]+'), '');
-  return RegExp(r'^(\+923|923|00923|03)[0-9]{9}$').hasMatch(cleaned);
+/// Shared Add / Edit Address dialog used by both CheckoutScreen and ProfileScreen.
+/// Loads cities & areas if needed, auto-fills lat/lng from the selected Area centroid,
+/// and surfaces SnackBar feedback on success or error.
+Future<void> showAddressFormDialog(
+  BuildContext context, {
+  required CustomerState customerState,
+  SavedAddress? existing,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final appState = context.read<AppState>();
+  final lang = Localizations.localeOf(context).languageCode;
+
+  if (customerState.cities.isEmpty) {
+    await customerState.initDiscovery();
+  }
+  if (!context.mounted) return;
+
+  final List<City> cities = List<City>.from(customerState.cities);
+  String? selectedCityId = existing?.cityId ??
+      customerState.selectedCity?.id ??
+      (cities.isNotEmpty ? cities.first.id : null);
+  if (selectedCityId != null && !cities.any((c) => c.id == selectedCityId)) {
+    selectedCityId = cities.isNotEmpty ? cities.first.id : null;
+  }
+
+  List<Area> dialogAreas = [];
+  if (selectedCityId != null &&
+      selectedCityId == customerState.selectedCity?.id &&
+      customerState.areas.isNotEmpty) {
+    dialogAreas = List<Area>.from(customerState.areas);
+  } else if (selectedCityId != null) {
+    try {
+      dialogAreas = await appState.apiClient.getCityAreas(selectedCityId);
+    } catch (_) {
+      dialogAreas = List<Area>.from(customerState.areas);
+    }
+  }
+  if (!context.mounted) return;
+
+  String? selectedAreaId = existing?.areaId ??
+      customerState.selectedArea?.id ??
+      (dialogAreas.isNotEmpty ? dialogAreas.first.id : null);
+  if (selectedAreaId != null && !dialogAreas.any((a) => a.id == selectedAreaId)) {
+    selectedAreaId = dialogAreas.isNotEmpty ? dialogAreas.first.id : null;
+  }
+
+  final formResult = await showDialog<_AddressFormResult>(
+    context: context,
+    builder: (ctx) => _AddressFormDialog(
+      cities: cities,
+      initialAreas: dialogAreas,
+      initialCityId: selectedCityId,
+      initialAreaId: selectedAreaId,
+      existing: existing,
+      lang: lang,
+      loadAreas: (cityId) => appState.apiClient.getCityAreas(cityId),
+    ),
+  );
+
+  if (formResult != null && context.mounted) {
+    final cityId = formResult.cityId ?? customerState.selectedCity?.id ?? '';
+    final areaId = formResult.areaId ??
+        customerState.selectedArea?.id ??
+        (formResult.areas.isNotEmpty ? formResult.areas.first.id : '');
+
+    final selectedAreaObj =
+        formResult.areas.where((a) => a.id == areaId).toList();
+    final selectedCityObj = cities.where((c) => c.id == cityId).toList();
+    final lat = selectedAreaObj.isNotEmpty
+        ? selectedAreaObj.first.centroidLat
+        : (selectedCityObj.isNotEmpty
+            ? selectedCityObj.first.centerLat
+            : customerState.lat);
+    final lng = selectedAreaObj.isNotEmpty
+        ? selectedAreaObj.first.centroidLng
+        : (selectedCityObj.isNotEmpty
+            ? selectedCityObj.first.centerLng
+            : customerState.lng);
+
+    final SavedAddress? result;
+    if (existing == null) {
+      result = await customerState.createAddress(
+        cityId: cityId,
+        areaId: areaId,
+        label: formResult.label,
+        streetAddress: formResult.streetAddress,
+        landmark: formResult.landmark.isEmpty ? null : formResult.landmark,
+        lat: lat,
+        lng: lng,
+        isDefault: customerState.addresses.isEmpty,
+      );
+    } else {
+      result = await customerState.updateAddress(
+        existing.id,
+        cityId: cityId.isNotEmpty ? cityId : null,
+        areaId: areaId.isNotEmpty ? areaId : null,
+        label: formResult.label,
+        streetAddress: formResult.streetAddress,
+        landmark: formResult.landmark,
+        lat: lat,
+        lng: lng,
+      );
+    }
+
+    if (context.mounted) {
+      if (result != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.addressSavedSuccess)),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              customerState.errorMessage ?? l10n.unexpectedError,
+            ),
+          ),
+        );
+      }
+    }
+  }
+}
+
+class _AddressFormResult {
+  const _AddressFormResult({
+    required this.cityId,
+    required this.areaId,
+    required this.areas,
+    required this.label,
+    required this.streetAddress,
+    required this.landmark,
+  });
+
+  final String? cityId;
+  final String? areaId;
+  final List<Area> areas;
+  final String label;
+  final String streetAddress;
+  final String landmark;
+}
+
+class _AddressFormDialog extends StatefulWidget {
+  const _AddressFormDialog({
+    required this.cities,
+    required this.initialAreas,
+    required this.initialCityId,
+    required this.initialAreaId,
+    required this.existing,
+    required this.lang,
+    required this.loadAreas,
+  });
+
+  final List<City> cities;
+  final List<Area> initialAreas;
+  final String? initialCityId;
+  final String? initialAreaId;
+  final SavedAddress? existing;
+  final String lang;
+  final Future<List<Area>> Function(String cityId) loadAreas;
+
+  @override
+  State<_AddressFormDialog> createState() => _AddressFormDialogState();
+}
+
+class _AddressFormDialogState extends State<_AddressFormDialog> {
+  final _dialogKey = GlobalKey<FormState>();
+  late final TextEditingController _labelCtrl;
+  late final TextEditingController _streetCtrl;
+  late final TextEditingController _landmarkCtrl;
+  late List<Area> _dialogAreas;
+  String? _selectedCityId;
+  String? _selectedAreaId;
+  bool _isLoadingAreas = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _labelCtrl = TextEditingController(text: widget.existing?.label ?? 'Home');
+    _streetCtrl = TextEditingController(text: widget.existing?.streetAddress ?? '');
+    _landmarkCtrl = TextEditingController(text: widget.existing?.landmark ?? '');
+    _dialogAreas = List<Area>.from(widget.initialAreas);
+    _selectedCityId = widget.initialCityId;
+    _selectedAreaId = widget.initialAreaId;
+  }
+
+  @override
+  void dispose() {
+    _labelCtrl.dispose();
+    _streetCtrl.dispose();
+    _landmarkCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(
+        widget.existing == null
+            ? l10n.addAddressButton
+            : l10n.editAddressButton,
+      ),
+      content: Form(
+        key: _dialogKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.cities.isNotEmpty) ...[
+                DropdownButtonFormField<String>(
+                  key: const Key('address_city_dropdown'),
+                  isExpanded: true,
+                  initialValue: _selectedCityId,
+                  decoration: InputDecoration(labelText: l10n.cityLabel),
+                  items: widget.cities
+                      .map(
+                        (c) => DropdownMenuItem<String>(
+                          value: c.id,
+                          child: Text(
+                            c.localizedName(widget.lang),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (cityId) async {
+                    if (cityId == null || cityId == _selectedCityId) return;
+                    setState(() {
+                      _selectedCityId = cityId;
+                      _selectedAreaId = null;
+                      _dialogAreas = [];
+                      _isLoadingAreas = true;
+                    });
+                    try {
+                      final loaded = await widget.loadAreas(cityId);
+                      if (!mounted) return;
+                      setState(() {
+                        _dialogAreas = loaded;
+                        _selectedAreaId =
+                            loaded.isNotEmpty ? loaded.first.id : null;
+                        _isLoadingAreas = false;
+                      });
+                    } catch (_) {
+                      if (!mounted) return;
+                      setState(() => _isLoadingAreas = false);
+                    }
+                  },
+                  validator: (v) =>
+                      v == null ? l10n.commonFieldRequired : null,
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (_isLoadingAreas)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: LinearProgressIndicator(),
+                )
+              else if (_dialogAreas.isNotEmpty) ...[
+                DropdownButtonFormField<String>(
+                  key: const Key('address_area_dropdown'),
+                  isExpanded: true,
+                  initialValue: _selectedAreaId,
+                  decoration: InputDecoration(labelText: l10n.areaLabel),
+                  items: _dialogAreas
+                      .map(
+                        (a) => DropdownMenuItem<String>(
+                          value: a.id,
+                          child: Text(
+                            a.localizedName(widget.lang),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (areaId) =>
+                      setState(() => _selectedAreaId = areaId),
+                  validator: (v) =>
+                      v == null ? l10n.commonFieldRequired : null,
+                ),
+                const SizedBox(height: 8),
+              ],
+              TextFormField(
+                key: const Key('address_label_field'),
+                controller: _labelCtrl,
+                decoration: InputDecoration(labelText: l10n.addressLabelField),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? l10n.addressLabelField
+                    : null,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: const Key('address_street_field'),
+                controller: _streetCtrl,
+                decoration: InputDecoration(labelText: l10n.streetAddressField),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? l10n.streetAddressField
+                    : null,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: const Key('address_landmark_field'),
+                controller: _landmarkCtrl,
+                decoration: InputDecoration(
+                  labelText: l10n.landmarkField,
+                  hintText: l10n.landmarkHint,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(l10n.cancelButton),
+        ),
+        FilledButton(
+          key: const Key('save_address_button'),
+          onPressed: () {
+            if (_dialogKey.currentState?.validate() ?? false) {
+              Navigator.of(context).pop(
+                _AddressFormResult(
+                  cityId: _selectedCityId,
+                  areaId: _selectedAreaId,
+                  areas: _dialogAreas,
+                  label: _labelCtrl.text.trim(),
+                  streetAddress: _streetCtrl.text.trim(),
+                  landmark: _landmarkCtrl.text.trim(),
+                ),
+              );
+            }
+          },
+          child: Text(l10n.saveAddressButton),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shared confirmation & deletion flow for a saved address.
+Future<void> confirmDeleteAddress(
+  BuildContext context, {
+  required CustomerState customerState,
+  required SavedAddress address,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l10n.deleteAddressConfirmTitle),
+      content: Text(l10n.deleteAddressConfirmBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l10n.cancelButton),
+        ),
+        FilledButton(
+          key: const Key('confirm_delete_address_btn'),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l10n.deleteAddressButton),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed == true && context.mounted) {
+    final ok = await customerState.deleteAddress(address.id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? l10n.addressDeletedSuccess
+                : (customerState.errorMessage ?? l10n.unexpectedError),
+          ),
+        ),
+      );
+    }
+  }
 }
 
 class CheckoutScreen extends StatefulWidget {
@@ -55,92 +433,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void dispose() {
     _phoneController.dispose();
     super.dispose();
-  }
-
-  Future<void> _showAddAddressDialog(
-    BuildContext context,
-    CustomerState customerState,
-    AppLocalizations l10n,
-  ) async {
-    final labelCtrl = TextEditingController(text: 'Home');
-    final streetCtrl = TextEditingController();
-    final landmarkCtrl = TextEditingController();
-    final dialogKey = GlobalKey<FormState>();
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.addAddressButton),
-        content: Form(
-          key: dialogKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  key: const Key('address_label_field'),
-                  controller: labelCtrl,
-                  decoration: InputDecoration(labelText: l10n.addressLabelField),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? l10n.addressLabelField : null,
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  key: const Key('address_street_field'),
-                  controller: streetCtrl,
-                  decoration: InputDecoration(labelText: l10n.streetAddressField),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? l10n.streetAddressField : null,
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  key: const Key('address_landmark_field'),
-                  controller: landmarkCtrl,
-                  decoration: InputDecoration(labelText: l10n.landmarkField),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancelButton),
-          ),
-          FilledButton(
-            key: const Key('save_address_button'),
-            onPressed: () {
-              if (dialogKey.currentState?.validate() ?? false) {
-                Navigator.of(ctx).pop(true);
-              }
-            },
-            child: Text(l10n.saveAddressButton),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      final cityId = customerState.selectedCity?.id ?? '';
-      final areaId = customerState.selectedArea?.id ??
-          (customerState.areas.isNotEmpty ? customerState.areas.first.id : '');
-      await customerState.createAddress(
-        cityId: cityId,
-        areaId: areaId,
-        label: labelCtrl.text.trim(),
-        streetAddress: streetCtrl.text.trim(),
-        landmark: landmarkCtrl.text.trim().isEmpty
-            ? null
-            : landmarkCtrl.text.trim(),
-        lat: customerState.lat,
-        lng: customerState.lng,
-        isDefault: customerState.addresses.isEmpty,
-      );
-    }
-
-    labelCtrl.dispose();
-    streetCtrl.dispose();
-    landmarkCtrl.dispose();
   }
 
   Future<void> _submitOrder() async {
@@ -205,8 +497,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
                   TextButton.icon(
                     key: const Key('add_address_button'),
-                    onPressed: () =>
-                        _showAddAddressDialog(context, customerState, l10n),
+                    onPressed: () => showAddressFormDialog(
+                      context,
+                      customerState: customerState,
+                    ),
                     icon: const Icon(Icons.add),
                     label: Text(l10n.addAddressButton),
                   ),
@@ -231,6 +525,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             value: addr.id,
                             title: Text(addr.label),
                             subtitle: Text(addr.streetAddress),
+                            secondary: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  key: Key('edit_address_${addr.id}'),
+                                  tooltip: l10n.editAddressButton,
+                                  icon: const Icon(Icons.edit_outlined, size: 20),
+                                  onPressed: () => showAddressFormDialog(
+                                    context,
+                                    customerState: customerState,
+                                    existing: addr,
+                                  ),
+                                ),
+                                IconButton(
+                                  key: Key('delete_address_${addr.id}'),
+                                  tooltip: l10n.deleteAddressButton,
+                                  icon: const Icon(Icons.delete_outline, size: 20),
+                                  onPressed: () => confirmDeleteAddress(
+                                    context,
+                                    customerState: customerState,
+                                    address: addr,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         )
                         .toList(),
@@ -243,16 +562,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               key: const Key('checkout_phone_field'),
               controller: _phoneController,
               keyboardType: TextInputType.phone,
+              inputFormatters: pkPhoneInputFormatters,
               decoration: InputDecoration(
                 labelText: l10n.contactPhoneLabel,
                 hintText: l10n.phoneHint,
               ),
-              validator: (v) {
-                if (v == null || !_isValidPkPhone(v)) {
-                  return l10n.invalidPhoneError;
-                }
-                return null;
-              },
+              validator: (v) =>
+                  validatePkPhone(v, errorMessage: l10n.invalidPhoneError),
             ),
             const SizedBox(height: 16),
 

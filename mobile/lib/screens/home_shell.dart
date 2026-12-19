@@ -8,6 +8,7 @@ import '../state/notification_state.dart';
 import 'customer_shell.dart';
 import 'guest_shell.dart';
 import 'notifications_screen.dart';
+import 'profile_screen.dart';
 import 'seller_shell.dart';
 
 /// Main application shell with drawer (EN/UR toggle, Customer/Seller mode switcher,
@@ -203,6 +204,30 @@ class _AppDrawer extends StatelessWidget {
               onTap: () async {
                 Navigator.of(context).pop();
                 await appState.setLocale(const Locale('ur'));
+              },
+            ),
+            const Divider(),
+            if (appState.isAuthenticated && !appState.isLockedOut)
+              ListTile(
+                key: const Key('drawer_profile'),
+                leading: const Icon(Icons.person_outline),
+                title: Text(l10n.profileMenuTitle),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ProfileScreen(),
+                    ),
+                  );
+                },
+              ),
+            ListTile(
+              key: const Key('drawer_help_support'),
+              leading: const Icon(Icons.help_outline),
+              title: Text(l10n.helpSupportMenuTitle),
+              onTap: () {
+                Navigator.of(context).pop();
+                showHelpSupportDialog(context);
               },
             ),
             const Divider(),

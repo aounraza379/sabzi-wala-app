@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'json_helpers.dart';
 import 'order.dart';
 
@@ -46,12 +48,14 @@ class VerificationDocumentInput {
     required this.storagePath,
     required this.mimeType,
     required this.fileSizeBytes,
+    this.previewBytes,
   });
 
   final String docType;
   final String storagePath;
   final String mimeType;
   final int fileSizeBytes;
+  final Uint8List? previewBytes;
 
   Map<String, dynamic> toJson() => {
         'doc_type': docType,

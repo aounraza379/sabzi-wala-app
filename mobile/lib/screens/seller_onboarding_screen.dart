@@ -1,8 +1,8 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../core/validators.dart';
 import '../l10n/app_localizations.dart';
 import '../models/discovery.dart';
 import '../state/app_state.dart';
@@ -21,18 +21,78 @@ class PickedDocBytes {
 typedef SellerDocPicker = Future<PickedDocBytes?> Function(String docType);
 
 const List<String> kVerificationDocTypes = [
-  'CNIC_FRONT',
-  'CNIC_BACK',
   'SHOPFRONT_PHOTO',
   'UTILITY_BILL',
+  'CNIC_FRONT',
+  'CNIC_BACK',
   'OTHER',
 ];
 
-Future<PickedDocBytes?> _defaultDocPicker(String docType) async {
-  // Lightweight fallback bytes when no platform file picker is injected.
+String friendlyDocTypeLabel(String docType, AppLocalizations l10n) {
+  switch (docType) {
+    case 'SHOPFRONT_PHOTO':
+      return l10n.docTypeShopfront;
+    case 'UTILITY_BILL':
+      return l10n.docTypeUtilityBill;
+    case 'CNIC_FRONT':
+      return l10n.docTypeCnicFront;
+    case 'CNIC_BACK':
+      return l10n.docTypeCnicBack;
+    case 'OTHER':
+    default:
+      return l10n.docTypeOther;
+  }
+}
+
+String _mimeTypeFromFilename(String name) {
+  final lower = name.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
+
+Future<PickedDocBytes?> _pickDocWithImagePicker(
+  BuildContext context,
+  String docType,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final source = await showModalBottomSheet<ImageSource>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: Text(
+              l10n.choosePhotoSourceTitle,
+              style: Theme.of(ctx).textTheme.titleMedium,
+            ),
+          ),
+          ListTile(
+            key: const Key('doc_picker_camera'),
+            leading: const Icon(Icons.camera_alt_outlined),
+            title: Text(l10n.takePhotoCamera),
+            onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+          ),
+          ListTile(
+            key: const Key('doc_picker_gallery'),
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(l10n.chooseFromGallery),
+            onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (source == null) return null;
+
+  final picker = ImagePicker();
+  final file = await picker.pickImage(source: source, imageQuality: 85);
+  if (file == null) return null;
+  final bytes = await file.readAsBytes();
   return PickedDocBytes(
-    bytes: utf8.encode('sabziwala-doc-$docType'),
-    mimeType: 'image/jpeg',
+    bytes: bytes,
+    mimeType: _mimeTypeFromFilename(file.name),
   );
 }
 
@@ -57,8 +117,6 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
   final _ownerNameCtrl = TextEditingController();
   final _contactPhoneCtrl = TextEditingController();
   final _shopAddressCtrl = TextEditingController();
-  final _latCtrl = TextEditingController(text: '31.4504');
-  final _lngCtrl = TextEditingController(text: '73.1350');
   final _maxRadiusCtrl = TextEditingController(text: '5');
   final _deliveryFeeCtrl = TextEditingController(text: '50');
   final _minOrderCtrl = TextEditingController();
@@ -68,7 +126,7 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
   String? _selectedAreaId;
   bool _pickupEnabled = true;
   bool _deliveryEnabled = true;
-  String _selectedDocType = 'CNIC_FRONT';
+  String _selectedDocType = 'SHOPFRONT_PHOTO';
 
   @override
   void initState() {
@@ -86,8 +144,6 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
     _ownerNameCtrl.dispose();
     _contactPhoneCtrl.dispose();
     _shopAddressCtrl.dispose();
-    _latCtrl.dispose();
-    _lngCtrl.dispose();
     _maxRadiusCtrl.dispose();
     _deliveryFeeCtrl.dispose();
     _minOrderCtrl.dispose();
@@ -96,14 +152,25 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
   }
 
   Future<void> _handleUploadDoc() async {
-    final picker = widget.docPicker ?? _defaultDocPicker;
-    final picked = await picker(_selectedDocType);
+    final PickedDocBytes? picked;
+    if (widget.docPicker != null) {
+      picked = await widget.docPicker!(_selectedDocType);
+    } else {
+      picked = await _pickDocWithImagePicker(context, _selectedDocType);
+    }
     if (picked == null || !mounted) return;
-    await context.read<SellerState>().uploadVerificationDoc(
-          docType: _selectedDocType,
-          mimeType: picked.mimeType,
-          bytes: picked.bytes,
-        );
+    final sellerState = context.read<SellerState>();
+    final doc = await sellerState.uploadVerificationDoc(
+      docType: _selectedDocType,
+      mimeType: picked.mimeType,
+      bytes: picked.bytes,
+    );
+    if (!mounted) return;
+    if (doc == null && sellerState.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(sellerState.errorMessage!)),
+      );
+    }
   }
 
   Future<void> _handleSubmit() async {
@@ -124,6 +191,21 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
       return;
     }
 
+    final selectedAreaObj =
+        sellerState.cityAreas.where((a) => a.id == _selectedAreaId).toList();
+    final selectedCityObj =
+        sellerState.cities.where((c) => c.id == _selectedCityId).toList();
+    final lat = selectedAreaObj.isNotEmpty
+        ? selectedAreaObj.first.centroidLat
+        : (selectedCityObj.isNotEmpty
+            ? selectedCityObj.first.centerLat
+            : 31.4504);
+    final lng = selectedAreaObj.isNotEmpty
+        ? selectedAreaObj.first.centroidLng
+        : (selectedCityObj.isNotEmpty
+            ? selectedCityObj.first.centerLng
+            : 73.1350);
+
     final ok = await sellerState.submitOnboarding(
       cityId: _selectedCityId!,
       areaId: _selectedAreaId!,
@@ -132,8 +214,8 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
       ownerFullName: _ownerNameCtrl.text.trim(),
       contactPhone: _contactPhoneCtrl.text.trim(),
       shopAddress: _shopAddressCtrl.text.trim(),
-      lat: double.tryParse(_latCtrl.text.trim()) ?? 31.4504,
-      lng: double.tryParse(_lngCtrl.text.trim()) ?? 73.1350,
+      lat: lat,
+      lng: lng,
       pickupEnabled: _pickupEnabled,
       deliveryEnabled: _deliveryEnabled,
       maxDeliveryRadiusKm: double.tryParse(_maxRadiusCtrl.text.trim()),
@@ -250,11 +332,14 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
             TextFormField(
               key: const Key('onboarding_contact_phone'),
               controller: _contactPhoneCtrl,
-              decoration:
-                  InputDecoration(labelText: l10n.sellerContactPhoneLabel),
+              decoration: InputDecoration(
+                labelText: l10n.sellerContactPhoneLabel,
+                hintText: l10n.phoneHint,
+              ),
               keyboardType: TextInputType.phone,
+              inputFormatters: pkPhoneInputFormatters,
               validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? l10n.commonFieldRequired : null,
+                  validatePkPhone(v, errorMessage: l10n.invalidPhoneError),
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -262,30 +347,12 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
               controller: _shopAddressCtrl,
               decoration:
                   InputDecoration(labelText: l10n.sellerShopAddressLabel),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? l10n.commonFieldRequired : null,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    key: const Key('onboarding_lat'),
-                    controller: _latCtrl,
-                    decoration: InputDecoration(labelText: l10n.sellerLatLabel),
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    key: const Key('onboarding_lng'),
-                    controller: _lngCtrl,
-                    decoration: InputDecoration(labelText: l10n.sellerLngLabel),
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-              ],
+              validator: (v) {
+                final trimmed = v?.trim() ?? '';
+                if (trimmed.isEmpty) return l10n.commonFieldRequired;
+                if (trimmed.length < 5) return l10n.shopAddressTooShortError;
+                return null;
+              },
             ),
             const SizedBox(height: 12),
             SwitchListTile(
@@ -384,7 +451,7 @@ class SellerAdditionalDocsScreen extends StatefulWidget {
 class _SellerAdditionalDocsScreenState
     extends State<SellerAdditionalDocsScreen> {
   final _reasonCtrl = TextEditingController();
-  String _selectedDocType = 'UTILITY_BILL';
+  String _selectedDocType = 'SHOPFRONT_PHOTO';
 
   @override
   void dispose() {
@@ -393,14 +460,25 @@ class _SellerAdditionalDocsScreenState
   }
 
   Future<void> _handleUploadDoc() async {
-    final picker = widget.docPicker ?? _defaultDocPicker;
-    final picked = await picker(_selectedDocType);
+    final PickedDocBytes? picked;
+    if (widget.docPicker != null) {
+      picked = await widget.docPicker!(_selectedDocType);
+    } else {
+      picked = await _pickDocWithImagePicker(context, _selectedDocType);
+    }
     if (picked == null || !mounted) return;
-    await context.read<SellerState>().uploadVerificationDoc(
-          docType: _selectedDocType,
-          mimeType: picked.mimeType,
-          bytes: picked.bytes,
-        );
+    final sellerState = context.read<SellerState>();
+    final doc = await sellerState.uploadVerificationDoc(
+      docType: _selectedDocType,
+      mimeType: picked.mimeType,
+      bytes: picked.bytes,
+    );
+    if (!mounted) return;
+    if (doc == null && sellerState.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(sellerState.errorMessage!)),
+      );
+    }
   }
 
   Future<void> _handleSubmit() async {
@@ -508,6 +586,7 @@ class _VerificationDocsSection extends StatelessWidget {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     key: const Key('doc_type_dropdown'),
+                    isExpanded: true,
                     initialValue: selectedDocType,
                     decoration:
                         InputDecoration(labelText: l10n.sellerDocTypeLabel),
@@ -515,7 +594,10 @@ class _VerificationDocsSection extends StatelessWidget {
                         .map(
                           (dt) => DropdownMenuItem<String>(
                             value: dt,
-                            child: Text(dt),
+                            child: Text(
+                              friendlyDocTypeLabel(dt, l10n),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),
@@ -526,7 +608,7 @@ class _VerificationDocsSection extends StatelessWidget {
                 OutlinedButton.icon(
                   key: const Key('upload_doc_btn'),
                   onPressed: onUploadPressed,
-                  icon: const Icon(Icons.upload_file),
+                  icon: const Icon(Icons.add_a_photo_outlined),
                   label: Text(l10n.sellerUploadDocument),
                 ),
               ],
@@ -539,9 +621,31 @@ class _VerificationDocsSection extends StatelessWidget {
             for (var i = 0; i < sellerState.uploadedDocs.length; i++)
               ListTile(
                 dense: true,
-                leading: const Icon(Icons.description_outlined),
-                title: Text(sellerState.uploadedDocs[i].docType),
-                subtitle: Text(sellerState.uploadedDocs[i].storagePath),
+                leading: sellerState.uploadedDocs[i].previewBytes != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image.memory(
+                          sellerState.uploadedDocs[i].previewBytes!,
+                          key: Key('uploaded_doc_thumb_$i'),
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.description_outlined,
+                            size: 32,
+                          ),
+                        ),
+                      )
+                    : const Icon(Icons.description_outlined),
+                title: Text(
+                  friendlyDocTypeLabel(
+                    sellerState.uploadedDocs[i].docType,
+                    l10n,
+                  ),
+                ),
+                subtitle: Text(
+                  '${(sellerState.uploadedDocs[i].fileSizeBytes / 1024).ceil()} KB',
+                ),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () => sellerState.removeUploadedDoc(i),

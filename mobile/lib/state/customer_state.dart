@@ -125,23 +125,24 @@ class CustomerState extends ChangeNotifier {
   }
 
   String _mapApiError(ApiError err) {
+    final msg = err.friendlyMessage;
     switch (err.statusCode) {
       case 401:
         return 'Session expired. Please sign in again.';
       case 403:
-        return err.message.isNotEmpty
-            ? err.message
+        return msg.isNotEmpty
+            ? msg
             : 'You do not have permission for this action.';
       case 409:
-        return err.message.isNotEmpty
-            ? err.message
+        return msg.isNotEmpty
+            ? msg
             : 'Action conflicts with current state.';
       case 422:
-        return err.message.isNotEmpty
-            ? err.message
+        return msg.isNotEmpty
+            ? msg
             : 'Please check your input values.';
       default:
-        return err.message;
+        return msg;
     }
   }
 
@@ -208,6 +209,16 @@ class CustomerState extends ChangeNotifier {
   }
 
   Future<void> selectArea(Area? area) async {
+    if (area == null && _fulfilmentType == 'DELIVERY') {
+      if (_areas.isNotEmpty) {
+        _selectedArea = _areas.first;
+        _lat = _selectedArea!.centroidLat;
+        _lng = _selectedArea!.centroidLng;
+      }
+      _lastSnap = null;
+      await refreshDiscovery();
+      return;
+    }
     _selectedArea = area;
     _lastSnap = null;
     if (area != null) {
@@ -251,12 +262,21 @@ class CustomerState extends ChangeNotifier {
   Future<void> setFulfilmentType(String type) async {
     if (_fulfilmentType == type) return;
     _fulfilmentType = type;
+    if (type == 'DELIVERY') {
+      _cityWide = false;
+      if (_selectedArea == null && _areas.isNotEmpty) {
+        _selectedArea = _areas.first;
+        _lat = _selectedArea!.centroidLat;
+        _lng = _selectedArea!.centroidLng;
+      }
+    }
     await refreshDiscovery();
   }
 
   Future<void> setCityWide(bool value) async {
-    if (_cityWide == value) return;
-    _cityWide = value;
+    final effective = _fulfilmentType == 'DELIVERY' ? false : value;
+    if (_cityWide == effective) return;
+    _cityWide = effective;
     await refreshDiscovery();
   }
 
@@ -286,13 +306,21 @@ class CustomerState extends ChangeNotifier {
   Future<void> _fetchShopsInternal() async {
     final city = _selectedCity;
     if (city == null) return;
+    final isDelivery = _fulfilmentType == 'DELIVERY';
+    final effectiveAreaId = isDelivery
+        ? (_selectedArea?.id ?? (_areas.isNotEmpty ? _areas.first.id : null))
+        : _selectedArea?.id;
+    if (isDelivery && effectiveAreaId == null) {
+      _shops = const [];
+      return;
+    }
     _shops = await _apiClient.getDiscoveryShops(
       cityId: city.id,
       fulfilmentType: _fulfilmentType,
-      areaId: _selectedArea?.id,
+      areaId: effectiveAreaId,
       lat: _lat,
       lng: _lng,
-      cityWide: _cityWide,
+      cityWide: isDelivery ? false : _cityWide,
     );
   }
 
@@ -323,14 +351,22 @@ class CustomerState extends ChangeNotifier {
   Future<void> _fetchSearchInternal(String trimmed) async {
     final city = _selectedCity;
     if (city == null) return;
+    final isDelivery = _fulfilmentType == 'DELIVERY';
+    final effectiveAreaId = isDelivery
+        ? (_selectedArea?.id ?? (_areas.isNotEmpty ? _areas.first.id : null))
+        : _selectedArea?.id;
+    if (isDelivery && effectiveAreaId == null) {
+      _searchResult = null;
+      return;
+    }
     _searchResult = await _apiClient.searchDiscovery(
       query: trimmed,
       cityId: city.id,
       fulfilmentType: _fulfilmentType,
-      areaId: _selectedArea?.id,
+      areaId: effectiveAreaId,
       lat: _lat,
       lng: _lng,
-      cityWide: _cityWide,
+      cityWide: isDelivery ? false : _cityWide,
     );
   }
 
@@ -649,6 +685,68 @@ class CustomerState extends ChangeNotifier {
       _errorMessage = _mapApiError(err);
       notifyListeners();
       return null;
+    }
+  }
+
+  Future<SavedAddress?> updateAddress(
+    String addressId, {
+    String? cityId,
+    String? areaId,
+    String? label,
+    String? streetAddress,
+    String? landmark,
+    double? lat,
+    double? lng,
+    bool? isDefault,
+  }) async {
+    _errorMessage = null;
+    try {
+      final updated = await _apiClient.updateAddress(
+        addressId,
+        cityId: cityId,
+        areaId: areaId,
+        label: label,
+        streetAddress: streetAddress,
+        landmark: landmark,
+        lat: lat,
+        lng: lng,
+        isDefault: isDefault,
+      );
+      _addresses = _addresses
+          .map((a) => a.id == addressId ? updated : a)
+          .toList();
+      notifyListeners();
+      if (_selectedAddressId == addressId) {
+        await loadCart(addressId: addressId);
+      }
+      return updated;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<bool> deleteAddress(String addressId) async {
+    _errorMessage = null;
+    try {
+      await _apiClient.deleteAddress(addressId);
+      _addresses = _addresses.where((a) => a.id != addressId).toList();
+      if (_selectedAddressId == addressId) {
+        final def = _addresses.where((a) => a.isDefault).toList();
+        _selectedAddressId = def.isNotEmpty
+            ? def.first.id
+            : (_addresses.isNotEmpty ? _addresses.first.id : null);
+      }
+      notifyListeners();
+      if (_isAuthenticated && _selectedAddressId != null) {
+        await loadCart(addressId: _selectedAddressId);
+      }
+      return true;
+    } on ApiError catch (err) {
+      _errorMessage = _mapApiError(err);
+      notifyListeners();
+      return false;
     }
   }
 

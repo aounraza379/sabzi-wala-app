@@ -7,6 +7,7 @@ import 'package:sabzi_wala/app.dart';
 import 'package:sabzi_wala/screens/customer/order_detail_screen.dart';
 import 'package:sabzi_wala/screens/seller_order_detail_screen.dart';
 import 'package:sabzi_wala/services/auth_service.dart';
+import 'package:sabzi_wala/state/app_state.dart';
 import 'package:sabzi_wala/state/notification_state.dart';
 
 import 'fakes.dart';
@@ -218,7 +219,17 @@ void main() {
     await harness.appState.bootstrap();
     await tester.pumpAndSettle();
 
-    // Unread badge shows 2 on HomeShell
+    // Dual-role seller defaults to Seller Mode (unread_count=1); switch to Customer Mode (unread_count=2)
+    expect(harness.appState.mode, AppMode.seller);
+    expect(find.byKey(const Key('home_notifications_button')), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('drawer_customer_mode')));
+    await tester.pumpAndSettle();
+
+    // Unread badge shows 2 on HomeShell in Customer Mode
     expect(find.byKey(const Key('home_notifications_button')), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
 

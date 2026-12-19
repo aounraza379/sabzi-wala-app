@@ -86,6 +86,13 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  AppMode _defaultModeFor(AuthMe me) {
+    if (me.roles.contains('seller') || me.sellerStatus != SellerStatus.none) {
+      return AppMode.seller;
+    }
+    return AppMode.customer;
+  }
+
   Future<void> _hydrateAndApply({required bool fromFreshLogin}) async {
     try {
       final me = await _authService.hydrateSession();
@@ -99,7 +106,7 @@ class AppState extends ChangeNotifier {
       }
 
       if (!isLockedOut && _mode == AppMode.guest) {
-        _mode = AppMode.customer;
+        _mode = _defaultModeFor(me);
       }
       if (!isLockedOut) {
         await onSignedIn?.call();
@@ -117,10 +124,10 @@ class AppState extends ChangeNotifier {
         _showAuthScreen = true;
         onSignedOut?.call();
       } else if (fromFreshLogin) {
-        _errorMessage = err.message;
+        _errorMessage = err.friendlyMessage;
         rethrow;
       } else {
-        _errorMessage = err.message;
+        _errorMessage = err.friendlyMessage;
       }
     }
   }
@@ -145,7 +152,7 @@ class AppState extends ChangeNotifier {
         await _storage.savePreferredLocale(me.preferredLanguage);
       }
 
-      _mode = AppMode.customer;
+      _mode = isLockedOut ? AppMode.customer : _defaultModeFor(me);
       if (!isLockedOut) {
         await onSignedIn?.call();
       }
@@ -157,7 +164,7 @@ class AppState extends ChangeNotifier {
         _showAuthScreen = false;
         return false;
       }
-      _errorMessage = err.message;
+      _errorMessage = err.friendlyMessage;
       return false;
     } catch (err) {
       _errorMessage = err.toString();
@@ -230,6 +237,56 @@ class AppState extends ChangeNotifier {
     }
     await _hydrateAndApply(fromFreshLogin: false);
     notifyListeners();
+  }
+
+  /// Updates the signed-in user's full name and/or contact phone via
+  /// `PATCH /api/v1/account/profile` and updates local `_authMe`.
+  Future<bool> updateProfile({
+    String? fullName,
+    String? contactPhone,
+  }) async {
+    if (!isAuthenticated || isLockedOut) {
+      return false;
+    }
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final res = await _apiClient.updateProfile(
+        fullName: fullName,
+        contactPhone: contactPhone,
+      );
+      final current = _authMe;
+      if (current != null) {
+        _authMe = AuthMe(
+          userId: current.userId,
+          fullName: (res['full_name'] as String?) ?? fullName ?? current.fullName,
+          email: (res['email'] as String?) ?? current.email,
+          contactPhone: (res['contact_phone'] as String?) ??
+              contactPhone ??
+              current.contactPhone,
+          preferredLanguage:
+              (res['preferred_language'] as String?) ?? current.preferredLanguage,
+          roles: current.roles,
+          sellerStatus: current.sellerStatus,
+          sellerId: current.sellerId,
+          isRestricted: current.isRestricted,
+          restrictionUntil: current.restrictionUntil,
+          isBanned: current.isBanned,
+        );
+      }
+      return true;
+    } on ApiError catch (err) {
+      _errorMessage = err.friendlyMessage;
+      return false;
+    } catch (err) {
+      _errorMessage = err.toString();
+      return false;
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
   }
 
   void continueAsGuest() {

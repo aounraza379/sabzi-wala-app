@@ -370,10 +370,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get streetAddressField => 'Street Address';
 
   @override
-  String get landmarkField => 'Landmark (optional)';
+  String get landmarkField => 'Nearby Famous Place (Optional)';
+
+  @override
+  String get landmarkHint => 'e.g. Near D-Ground Park or Jamia Masjid';
 
   @override
   String get saveAddressButton => 'Save Address';
+
+  @override
+  String get editAddressButton => 'Edit Address';
+
+  @override
+  String get deleteAddressButton => 'Delete Address';
+
+  @override
+  String get deleteAddressConfirmTitle => 'Delete this address?';
+
+  @override
+  String get deleteAddressConfirmBody =>
+      'This saved address will be removed from your account.';
+
+  @override
+  String get addressSavedSuccess => 'Address saved.';
+
+  @override
+  String get addressDeletedSuccess => 'Address deleted.';
 
   @override
   String get contactPhoneLabel => 'Contact Phone (Pakistan)';
@@ -383,7 +405,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invalidPhoneError =>
-      'Enter a valid Pakistani mobile number (03XXXXXXXXX or +923XXXXXXXXX).';
+      'Enter a valid Pakistan mobile number (e.g. 03001234567)';
 
   @override
   String get unavailablePrefTitle => 'If an item is unavailable';
@@ -901,4 +923,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsTooltip => 'Notifications';
+
+  @override
+  String get choosePhotoSourceTitle => 'Choose Photo Source';
+
+  @override
+  String get takePhotoCamera => 'Take Photo (Camera)';
+
+  @override
+  String get chooseFromGallery => 'Choose from Gallery';
+
+  @override
+  String get docTypeShopfront => 'Shop Photo (Recommended)';
+
+  @override
+  String get docTypeUtilityBill => 'Shop Utility Bill';
+
+  @override
+  String get docTypeCnicFront => 'CNIC Front (Optional)';
+
+  @override
+  String get docTypeCnicBack => 'CNIC Back (Optional)';
+
+  @override
+  String get docTypeOther => 'Other Document';
+
+  @override
+  String get shopAddressTooShortError =>
+      'Please enter a complete shop address (at least 5 characters).';
+
+  @override
+  String get sellerDispatchConfirmBody =>
+      'Confirm dispatching this order for delivery?';
+
+  @override
+  String get profileMenuTitle => 'My Profile';
+
+  @override
+  String get profileTitle => 'Profile & Settings';
+
+  @override
+  String get profileSavedSuccess => 'Profile updated.';
+
+  @override
+  String get savedAddressesTitle => 'Saved Addresses';
+
+  @override
+  String get noSavedAddresses => 'No saved addresses yet.';
+
+  @override
+  String get helpSupportMenuTitle => 'Help & Support';
+
+  @override
+  String get helpSupportTitle => 'Help & Support';
+
+  @override
+  String get helpFaq1Q => 'How do I pay for my order?';
+
+  @override
+  String get helpFaq1A =>
+      'All orders on Sabzi Wala are Cash on Delivery (COD). Pay the rider or shopkeeper in cash when you receive your fresh produce.';
+
+  @override
+  String get helpFaq2Q => 'What if an item is damaged or missing?';
+
+  @override
+  String get helpFaq2A =>
+      'Open your delivered order within 2 hours and tap File Complaint or Report COD Discrepancy. Our team will review it promptly.';
+
+  @override
+  String get helpFaq3Q => 'How do I become a verified seller?';
+
+  @override
+  String get helpFaq3A =>
+      'Switch to Seller Mode from the menu, fill in your shop details, and upload a clear photo of your shopfront. Our team reviews applications quickly.';
+
+  @override
+  String get helpSupportContactTitle => 'Contact Support';
+
+  @override
+  String get helpSupportContactBody =>
+      'Phone / WhatsApp: +92 300 0000000\nEmail: support@sabziwala.pk\nHours: 8:00 AM – 10:00 PM (PKT)';
 }

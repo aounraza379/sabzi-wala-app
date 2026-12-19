@@ -40,14 +40,21 @@ class _CompareScreenState extends State<CompareScreen> {
     });
 
     try {
+      final isDelivery = customerState.fulfilmentType == 'DELIVERY';
+      final effectiveAreaId = isDelivery
+          ? (customerState.selectedArea?.id ??
+              (customerState.areas.isNotEmpty
+                  ? customerState.areas.first.id
+                  : null))
+          : customerState.selectedArea?.id;
       final page = await appState.apiClient.compareGlobalProduct(
         widget.globalProductId,
         cityId: cityId,
         fulfilmentType: customerState.fulfilmentType,
-        areaId: customerState.selectedArea?.id,
+        areaId: effectiveAreaId,
         lat: customerState.lat,
         lng: customerState.lng,
-        cityWide: customerState.cityWide,
+        cityWide: isDelivery ? false : customerState.cityWide,
       );
       if (!mounted) return;
       setState(() {
@@ -57,7 +64,7 @@ class _CompareScreenState extends State<CompareScreen> {
     } on ApiError catch (err) {
       if (!mounted) return;
       setState(() {
-        _error = err.message;
+        _error = err.friendlyMessage;
         _isLoading = false;
       });
     } catch (err) {

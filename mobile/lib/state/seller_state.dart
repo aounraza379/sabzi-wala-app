@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
@@ -95,7 +97,7 @@ class SellerState extends ChangeNotifier {
   void _captureError(Object err) {
     if (err is ApiError) {
       _errorCode = err.code;
-      _errorMessage = err.message;
+      _errorMessage = err.friendlyMessage;
     } else {
       _errorCode = null;
       _errorMessage = err.toString();
@@ -156,6 +158,7 @@ class SellerState extends ChangeNotifier {
         storagePath: uploadInfo.storagePath,
         mimeType: mimeType,
         fileSizeBytes: bytes.length,
+        previewBytes: Uint8List.fromList(bytes),
       );
       _uploadedDocs.add(doc);
       return doc;

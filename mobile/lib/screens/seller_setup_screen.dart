@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/validators.dart';
 import '../l10n/app_localizations.dart';
 import '../models/seller.dart';
 import '../state/seller_state.dart';
@@ -101,10 +102,22 @@ class _SellerSetupScreenState extends State<SellerSetupScreen> {
   Future<void> _saveProfile() async {
     final l10n = AppLocalizations.of(context);
     final sellerState = context.read<SellerState>();
+    final phoneError = validatePkPhone(
+      _phoneCtrl.text,
+      errorMessage: l10n.invalidPhoneError,
+      allowEmpty: true,
+    );
+    if (phoneError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(phoneError)),
+      );
+      return;
+    }
     final ok = await sellerState.updateProfile(
       shopNameEn: _shopNameEnCtrl.text.trim(),
       shopNameUr: _shopNameUrCtrl.text.trim(),
-      contactPhone: _phoneCtrl.text.trim(),
+      contactPhone:
+          _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
       pickupEnabled: _pickupEnabled,
       deliveryEnabled: _deliveryEnabled,
       defaultDeliveryFeePkr: double.tryParse(_deliveryFeeCtrl.text.trim()),
@@ -222,8 +235,12 @@ class _SellerSetupScreenState extends State<SellerSetupScreen> {
                   TextField(
                     key: const Key('setup_contact_phone'),
                     controller: _phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    inputFormatters: pkPhoneInputFormatters,
                     decoration: InputDecoration(
-                        labelText: l10n.sellerContactPhoneLabel),
+                      labelText: l10n.sellerContactPhoneLabel,
+                      hintText: l10n.phoneHint,
+                    ),
                   ),
                   SwitchListTile(
                     key: const Key('setup_pickup_switch'),

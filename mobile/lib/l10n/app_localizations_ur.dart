@@ -371,10 +371,32 @@ class AppLocalizationsUr extends AppLocalizations {
   String get streetAddressField => 'گلی / مکان کا پتہ';
 
   @override
-  String get landmarkField => 'قریبی نشانی (اختیاری)';
+  String get landmarkField => 'قریبی مشہور جگہ (اختیاری)';
+
+  @override
+  String get landmarkHint => 'مثلاً ڈی گراؤنڈ پارک یا جامع مسجد کے قریب';
 
   @override
   String get saveAddressButton => 'پتہ محفوظ کریں';
+
+  @override
+  String get editAddressButton => 'پتہ تبدیل کریں';
+
+  @override
+  String get deleteAddressButton => 'پتہ حذف کریں';
+
+  @override
+  String get deleteAddressConfirmTitle => 'کیا یہ پتہ حذف کریں؟';
+
+  @override
+  String get deleteAddressConfirmBody =>
+      'یہ محفوظ شدہ پتہ آپ کے اکاؤنٹ سے ہٹا دیا جائے گا۔';
+
+  @override
+  String get addressSavedSuccess => 'پتہ محفوظ ہو گیا۔';
+
+  @override
+  String get addressDeletedSuccess => 'پتہ حذف ہو گیا۔';
 
   @override
   String get contactPhoneLabel => 'رابطہ نمبر (پاکستان)';
@@ -384,7 +406,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get invalidPhoneError =>
-      'درست پاکستانی موبائل نمبر درج کریں (03XXXXXXXXX یا +923XXXXXXXXX)۔';
+      'درست پاکستانی موبائل نمبر درج کریں (مثلاً 03001234567)';
 
   @override
   String get unavailablePrefTitle => 'اگر کوئی چیز دستیاب نہ ہو';
@@ -904,4 +926,85 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get notificationsTooltip => 'اطلاعات';
+
+  @override
+  String get choosePhotoSourceTitle => 'تصویر کا ذریعہ منتخب کریں';
+
+  @override
+  String get takePhotoCamera => 'کیمرہ سے تصویر لیں';
+
+  @override
+  String get chooseFromGallery => 'گیلری سے منتخب کریں';
+
+  @override
+  String get docTypeShopfront => 'دکان کی تصویر (تجویز کردہ)';
+
+  @override
+  String get docTypeUtilityBill => 'دکان کا یوٹیلیٹی بل';
+
+  @override
+  String get docTypeCnicFront => 'شناختی کارڈ سامنے (اختیاری)';
+
+  @override
+  String get docTypeCnicBack => 'شناختی کارڈ پیچھے (اختیاری)';
+
+  @override
+  String get docTypeOther => 'دیگر دستاویز';
+
+  @override
+  String get shopAddressTooShortError =>
+      'براہ کرم دکان کا مکمل پتہ درج کریں (کم از کم 5 حروف)۔';
+
+  @override
+  String get sellerDispatchConfirmBody =>
+      'کیا آپ اس آرڈر کو ڈلیوری کے لیے روانہ کرنے کی تصدیق کرتے ہیں؟';
+
+  @override
+  String get profileMenuTitle => 'میری پروفائل';
+
+  @override
+  String get profileTitle => 'پروفائل اور سیٹنگز';
+
+  @override
+  String get profileSavedSuccess => 'پروفائل اپ ڈیٹ ہو گئی۔';
+
+  @override
+  String get savedAddressesTitle => 'محفوظ پتے';
+
+  @override
+  String get noSavedAddresses => 'ابھی تک کوئی پتہ محفوظ نہیں ہے۔';
+
+  @override
+  String get helpSupportMenuTitle => 'مدد اور سپورٹ';
+
+  @override
+  String get helpSupportTitle => 'مدد اور سپورٹ';
+
+  @override
+  String get helpFaq1Q => 'میں اپنے آرڈر کی ادائیگی کیسے کروں؟';
+
+  @override
+  String get helpFaq1A =>
+      'سبزی والا پر تمام آرڈرز کیش آن ڈلیوری (COD) ہیں۔ تازہ سبزیاں وصول کرتے وقت نقد ادائیگی کریں۔';
+
+  @override
+  String get helpFaq2Q => 'اگر کوئی چیز خراب یا کم ہو تو کیا کروں؟';
+
+  @override
+  String get helpFaq2A =>
+      'ڈیلیوری کے 2 گھنٹے کے اندر اپنا آرڈر کھولیں اور شکایت یا کیش فرق رپورٹ کریں۔ ہماری ٹیم فوری جائزہ لے گی۔';
+
+  @override
+  String get helpFaq3Q => 'میں تصدیق شدہ سیلر کیسے بنوں؟';
+
+  @override
+  String get helpFaq3A =>
+      'مینو سے سیلر موڈ پر جائیں، اپنی دکان کی تفصیلات درج کریں اور دکان کی واضح تصویر اپ لوڈ کریں۔';
+
+  @override
+  String get helpSupportContactTitle => 'سپورٹ سے رابطہ کریں';
+
+  @override
+  String get helpSupportContactBody =>
+      'فون / واٹس ایپ: +92 300 0000000\nای میل: support@sabziwala.pk\nاوقات: صبح 8:00 تا رات 10:00 بجے';
 }

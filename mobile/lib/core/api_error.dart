@@ -22,6 +22,55 @@ class ApiError implements Exception {
   bool get isUnauthenticated =>
       statusCode == 401 || code == 'UNAUTHENTICATED' || code == 'TOKEN_EXPIRED';
 
+  /// Parses FastAPI/Pydantic validation `details['errors']` into clean,
+  /// user-readable field messages instead of generic `"Request validation failed."`.
+  String get friendlyMessage {
+    final rawErrors = details['errors'];
+    if (rawErrors is List && rawErrors.isNotEmpty) {
+      final parts = <String>[];
+      for (final item in rawErrors) {
+        if (item is Map) {
+          final rawMsg = (item['msg'] ?? item['message'])?.toString().trim() ?? '';
+          if (rawMsg.isEmpty) continue;
+          final cleanedMsg = rawMsg.startsWith('Value error, ')
+              ? rawMsg.substring('Value error, '.length).trim()
+              : rawMsg;
+
+          final rawLoc = item['loc'];
+          String fieldLabel = '';
+          if (rawLoc is List) {
+            final segments = rawLoc
+                .map((e) => e.toString())
+                .where((s) =>
+                    s != 'body' && s != 'query' && s != 'path' && s.isNotEmpty)
+                .toList();
+            if (segments.isNotEmpty) {
+              fieldLabel = _formatFieldName(segments.last);
+            }
+          }
+
+          parts.add(fieldLabel.isNotEmpty ? '$fieldLabel: $cleanedMsg' : cleanedMsg);
+        } else if (item != null) {
+          final text = item.toString().trim();
+          if (text.isNotEmpty) parts.add(text);
+        }
+      }
+      if (parts.isNotEmpty) {
+        return parts.join('\n');
+      }
+    }
+    return message;
+  }
+
+  static String _formatFieldName(String raw) {
+    final words = raw
+        .split('_')
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+        .toList();
+    return words.join(' ');
+  }
+
   factory ApiError.fromJson(int statusCode, Map<String, dynamic> json) {
     final errorNode = json['error'];
     if (errorNode is Map<String, dynamic>) {
