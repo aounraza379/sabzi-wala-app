@@ -12,6 +12,9 @@ describe("API client", () => {
 
     vi.stubEnv("VITE_API_BASE_URL", "https://api.sabziwala.pk///");
     expect(getApiBaseUrl()).toBe("https://api.sabziwala.pk");
+
+    vi.stubEnv("VITE_API_BASE_URL", "/");
+    expect(getApiBaseUrl()).toBe("");
   });
 
   it("attaches Authorization Bearer header and uses VITE_API_BASE_URL", async () => {
