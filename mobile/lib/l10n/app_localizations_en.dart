@@ -13,6 +13,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Sabzi Wala';
 
   @override
+  String get appTagline => 'Fresh Vegetables from Local Shops';
+
+  @override
+  String get showPasswordTooltip => 'Show password';
+
+  @override
+  String get hidePasswordTooltip => 'Hide password';
+
+  @override
   String get signIn => 'Sign In';
 
   @override
@@ -234,6 +243,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get closedBadge => 'Closed';
+
+  @override
+  String get temporarilyClosedBadge => 'Temporarily Closed';
 
   @override
   String kmAway(String km) {
@@ -651,10 +663,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sellerAddListing => 'Add Listing';
 
   @override
-  String get sellerTitleEnLabel => 'Title (EN)';
+  String get sellerTitleEnLabel => 'Item Name';
 
   @override
-  String get sellerTitleUrLabel => 'Title (UR)';
+  String get sellerTitleUrLabel => 'Urdu Name (Optional)';
 
   @override
   String get sellerPricePkrLabel => 'Price (PKR)';
@@ -667,6 +679,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sellerStockModeLabel => 'Stock Mode';
+
+  @override
+  String get stockModeCountLabel => 'Count Stock (e.g. 50 kg)';
+
+  @override
+  String get stockModeToggleLabel => 'Just Available / Out of Stock';
+
+  @override
+  String stockLeftLabel(String qty, String unit) {
+    return '$qty $unit left';
+  }
+
+  @override
+  String get inStockBadge => 'In Stock';
+
+  @override
+  String get outOfStockStatusBadge => 'Out of Stock';
 
   @override
   String get sellerStockQtyLabel => 'Stock Quantity';
@@ -1004,4 +1033,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpSupportContactBody =>
       'Phone / WhatsApp: +92 300 0000000\nEmail: support@sabziwala.pk\nHours: 8:00 AM – 10:00 PM (PKT)';
+
+  @override
+  String get themeSectionTitle => 'Appearance';
+
+  @override
+  String get themeSystemOption => 'System';
+
+  @override
+  String get themeLightOption => 'Light';
+
+  @override
+  String get themeDarkOption => 'Dark';
 }

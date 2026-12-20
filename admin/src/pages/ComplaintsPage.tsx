@@ -121,7 +121,8 @@ export function ComplaintsPage() {
       <div className="page-header">
         <h1 className="page-title">Complaints</h1>
         <p className="page-description">
-          Review customer order complaints, inspect evidence, and record admin resolution outcomes.
+          Review customer reports about order quality or delivery issues, check any photos, and
+          record the final decision.
         </p>
       </div>
 

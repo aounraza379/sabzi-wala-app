@@ -101,8 +101,8 @@ export function PlatformSettingsPage() {
       <div className="page-header">
         <h1 className="page-title">Platform Settings</h1>
         <p className="page-description">
-          Configure global GPS snapping, pickup radius caps, ranking weights, Bayesian priors, and
-          commission defaults.
+          App-wide operational rules such as order timeouts and fees. Daily vegetable prices are
+          updated by each seller, not here.
         </p>
       </div>
 

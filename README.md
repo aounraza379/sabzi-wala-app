@@ -47,6 +47,7 @@ python backend/migrate.py
 
 **Windows PowerShell (recommended for Admin + Phone on same Wi-Fi):**
 ```powershell
+# .\.venv\Scripts\Activate.ps1
 cd backend; python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 

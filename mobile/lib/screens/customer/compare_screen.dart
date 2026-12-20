@@ -7,6 +7,8 @@ import '../../models/discovery.dart';
 import '../../models/json_helpers.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
+import '../../widgets/brand_background.dart';
+import '../../widgets/produce_image.dart';
 import 'shop_screen.dart';
 
 class CompareScreen extends StatefulWidget {
@@ -89,13 +91,15 @@ class _CompareScreenState extends State<CompareScreen> {
               : l10n.priceCompareTitle,
         ),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Text(_error!))
-              : _page == null || _page!.items.isEmpty
-                  ? Center(child: Text(l10n.noListingsFound))
-                  : ListView.separated(
+      body: BrandBackground(
+        subtle: true,
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? Center(child: Text(_error!))
+                : _page == null || _page!.items.isEmpty
+                    ? Center(child: Text(l10n.noListingsFound))
+                    : ListView.separated(
                       padding: const EdgeInsets.all(12),
                       itemCount: _page!.items.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
@@ -104,6 +108,12 @@ class _CompareScreenState extends State<CompareScreen> {
                         return Card(
                           key: Key('compare_item_${item.listingId}'),
                           child: ListTile(
+                            leading: ProduceImage(
+                              size: 52,
+                              titleEn: item.titleEn,
+                              titleUr: item.titleUr,
+                              imageUrl: _page!.globalProduct.referenceImagePath,
+                            ),
                             title: Text(item.localizedShopName(lang)),
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,6 +145,7 @@ class _CompareScreenState extends State<CompareScreen> {
                         );
                       },
                     ),
+      ),
     );
   }
 }

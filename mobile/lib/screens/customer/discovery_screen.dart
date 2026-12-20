@@ -6,6 +6,8 @@ import '../../models/discovery.dart';
 import '../../models/json_helpers.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
+import '../../widgets/produce_image.dart';
+import '../../widgets/status_labels.dart';
 import 'compare_screen.dart';
 import 'shop_screen.dart';
 
@@ -429,6 +431,12 @@ class _SearchResultsList extends StatelessWidget {
           ...result.listings.map(
             (item) => Card(
               child: ListTile(
+                leading: ProduceImage(
+                  size: 48,
+                  titleEn: item.titleEn,
+                  titleUr: item.titleUr,
+                  imageUrl: item.imagePath,
+                ),
                 title: Text(item.localizedTitle(lang)),
                 subtitle: Text(
                   '${item.localizedShopName(lang)} • ${formatPkr(item.pricePkr)} / ${item.unitDisplay}',
@@ -483,7 +491,9 @@ class _ShopCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final closedBadge = shop.closedReasonBadge ?? l10n.closedBadge;
+    final statusLabel = shop.isCurrentlyOpen
+        ? l10n.openBadge
+        : friendlyShopStatusLabel(shop.closedReasonBadge, l10n);
     final feeText = shop.deliveryFeePkr <= 0
         ? l10n.freeLabel
         : formatPkr(shop.deliveryFeePkr);
@@ -493,6 +503,7 @@ class _ShopCard extends StatelessWidget {
       child: Card(
         key: Key('shop_card_${shop.sellerId}'),
         child: InkWell(
+          borderRadius: BorderRadius.circular(14),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -505,50 +516,72 @@ class _ShopCard extends StatelessWidget {
           },
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        shop.localizedName(lang),
-                        style: Theme.of(context).textTheme.titleMedium,
+                const ShopBadge(size: 48),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              shop.localizedName(lang),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Chip(
+                            label: Text(statusLabel),
+                            backgroundColor: Theme.of(context).brightness ==
+                                    Brightness.dark
+                                ? (shop.isCurrentlyOpen
+                                    ? const Color(0xFF14532D)
+                                    : const Color(0xFF334155))
+                                : (shop.isCurrentlyOpen
+                                    ? Colors.green.shade50
+                                    : Colors.grey.shade200),
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? (shop.isCurrentlyOpen
+                                      ? const Color(0xFFBBF7D0)
+                                      : const Color(0xFFE2E8F0))
+                                  : (shop.isCurrentlyOpen
+                                      ? Colors.green.shade800
+                                      : Colors.grey.shade800),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
                       ),
-                    ),
-                    Chip(
-                      label: Text(
-                        shop.isCurrentlyOpen ? l10n.openBadge : closedBadge,
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          Text(l10n.kmAway(shop.distanceKm.toStringAsFixed(1))),
+                          Text(l10n.deliveryFeeLabel(feeText)),
+                          if (shop.minOrderAmountPkr != null)
+                            Text(
+                              l10n.minOrderLabel(
+                                formatPkr(shop.minOrderAmountPkr!),
+                              ),
+                            ),
+                          if (shop.avgRating != null)
+                            Text(
+                              '★ ${shop.avgRating!.toStringAsFixed(1)} (${shop.ratingCount})',
+                            ),
+                        ],
                       ),
-                      backgroundColor: shop.isCurrentlyOpen
-                          ? Colors.green.shade50
-                          : Colors.grey.shade200,
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        color: shop.isCurrentlyOpen
-                            ? Colors.green.shade800
-                            : Colors.grey.shade800,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    Text(l10n.kmAway(shop.distanceKm.toStringAsFixed(1))),
-                    Text(l10n.deliveryFeeLabel(feeText)),
-                    if (shop.minOrderAmountPkr != null)
-                      Text(
-                        l10n.minOrderLabel(formatPkr(shop.minOrderAmountPkr!)),
-                      ),
-                    if (shop.avgRating != null)
-                      Text(
-                        '★ ${shop.avgRating!.toStringAsFixed(1)} (${shop.ratingCount})',
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),

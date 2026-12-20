@@ -22,6 +22,10 @@ abstract class SecureStorageService {
   Future<void> savePreferredLocale(String languageCode);
 
   Future<String?> readPreferredLocale();
+
+  Future<void> saveThemeMode(String mode);
+
+  Future<String?> readThemeMode();
 }
 
 /// Production implementation backed by `flutter_secure_storage`.
@@ -33,6 +37,7 @@ class FlutterSecureStorageService implements SecureStorageService {
   static const String _refreshTokenKey = 'sw_refresh_token';
   static const String _rememberedEmailKey = 'sw_remembered_email';
   static const String _preferredLocaleKey = 'sw_preferred_locale';
+  static const String _themeModeKey = 'sw_theme_mode';
 
   final FlutterSecureStorage _storage;
 
@@ -74,6 +79,13 @@ class FlutterSecureStorageService implements SecureStorageService {
   @override
   Future<String?> readPreferredLocale() =>
       _storage.read(key: _preferredLocaleKey);
+
+  @override
+  Future<void> saveThemeMode(String mode) =>
+      _storage.write(key: _themeModeKey, value: mode);
+
+  @override
+  Future<String?> readThemeMode() => _storage.read(key: _themeModeKey);
 }
 
 /// In-memory implementation for unit and widget tests (no platform channels).
@@ -84,6 +96,7 @@ class InMemorySecureStorageService implements SecureStorageService {
   static const String _refreshTokenKey = 'sw_refresh_token';
   static const String _rememberedEmailKey = 'sw_remembered_email';
   static const String _preferredLocaleKey = 'sw_preferred_locale';
+  static const String _themeModeKey = 'sw_theme_mode';
 
   @override
   Future<void> saveSessionTokens({
@@ -123,4 +136,12 @@ class InMemorySecureStorageService implements SecureStorageService {
 
   @override
   Future<String?> readPreferredLocale() async => data[_preferredLocaleKey];
+
+  @override
+  Future<void> saveThemeMode(String mode) async {
+    data[_themeModeKey] = mode;
+  }
+
+  @override
+  Future<String?> readThemeMode() async => data[_themeModeKey];
 }

@@ -119,8 +119,8 @@ export function FailedHandoversPage() {
       <div className="page-header">
         <h1 className="page-title">Failed Handovers</h1>
         <p className="page-description">
-          Review orders that failed delivery handover and verify customer-caused incidents or dismiss
-          them.
+          Review deliveries that could not be handed over to the customer and confirm whether the
+          customer was at fault or dismiss the report.
         </p>
       </div>
 

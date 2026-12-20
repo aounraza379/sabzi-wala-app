@@ -5,6 +5,7 @@ import '../core/validators.dart';
 import '../l10n/app_localizations.dart';
 import '../state/app_state.dart';
 import '../state/customer_state.dart';
+import '../widgets/brand_background.dart';
 import 'customer/checkout_screen.dart';
 
 /// User Profile screen for viewing/editing Full Name, Contact Phone, and
@@ -85,10 +86,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.profileTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
+      body: BrandBackground(
+        subtle: true,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              key: const Key('profile_theme_card'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.themeSectionTitle,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<ThemeMode>(
+                      key: const Key('profile_theme_selector'),
+                      segments: [
+                        ButtonSegment<ThemeMode>(
+                          value: ThemeMode.system,
+                          icon: const Icon(Icons.brightness_auto_outlined),
+                          label: Text(l10n.themeSystemOption),
+                        ),
+                        ButtonSegment<ThemeMode>(
+                          value: ThemeMode.light,
+                          icon: const Icon(Icons.light_mode_outlined),
+                          label: Text(l10n.themeLightOption),
+                        ),
+                        ButtonSegment<ThemeMode>(
+                          value: ThemeMode.dark,
+                          icon: const Icon(Icons.dark_mode_outlined),
+                          label: Text(l10n.themeDarkOption),
+                        ),
+                      ],
+                      selected: <ThemeMode>{appState.themeMode},
+                      onSelectionChanged: (selection) {
+                        if (selection.isNotEmpty) {
+                          appState.setThemeMode(selection.first);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Form(
@@ -221,6 +267,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ],
+      ),
       ),
     );
   }

@@ -10,6 +10,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
 
   const fromPath =
     (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? "/";
@@ -39,7 +40,18 @@ export function LoginPage() {
     <main className="auth-screen">
       <div className="auth-card">
         <div className="brand-mark">
-          <span className="brand-badge">SW</span>
+          {logoFailed ? (
+            <span className="brand-badge" aria-hidden="true">
+              SW
+            </span>
+          ) : (
+            <img
+              src="/logo.jpg"
+              alt="Sabzi Wala"
+              className="brand-logo"
+              onError={() => setLogoFailed(true)}
+            />
+          )}
           <div>
             <div className="brand-title">Sabzi Wala</div>
             <div className="brand-subtitle">Admin Console</div>

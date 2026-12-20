@@ -104,6 +104,24 @@ abstract class AppLocalizations {
   /// **'Sabzi Wala'**
   String get appTitle;
 
+  /// No description provided for @appTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Fresh Vegetables from Local Shops'**
+  String get appTagline;
+
+  /// No description provided for @showPasswordTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get showPasswordTooltip;
+
+  /// No description provided for @hidePasswordTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get hidePasswordTooltip;
+
   /// No description provided for @signIn.
   ///
   /// In en, this message translates to:
@@ -517,6 +535,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Closed'**
   String get closedBadge;
+
+  /// No description provided for @temporarilyClosedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporarily Closed'**
+  String get temporarilyClosedBadge;
 
   /// No description provided for @kmAway.
   ///
@@ -1307,13 +1331,13 @@ abstract class AppLocalizations {
   /// No description provided for @sellerTitleEnLabel.
   ///
   /// In en, this message translates to:
-  /// **'Title (EN)'**
+  /// **'Item Name'**
   String get sellerTitleEnLabel;
 
   /// No description provided for @sellerTitleUrLabel.
   ///
   /// In en, this message translates to:
-  /// **'Title (UR)'**
+  /// **'Urdu Name (Optional)'**
   String get sellerTitleUrLabel;
 
   /// No description provided for @sellerPricePkrLabel.
@@ -1339,6 +1363,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stock Mode'**
   String get sellerStockModeLabel;
+
+  /// No description provided for @stockModeCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Count Stock (e.g. 50 kg)'**
+  String get stockModeCountLabel;
+
+  /// No description provided for @stockModeToggleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Just Available / Out of Stock'**
+  String get stockModeToggleLabel;
+
+  /// No description provided for @stockLeftLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{qty} {unit} left'**
+  String stockLeftLabel(String qty, String unit);
+
+  /// No description provided for @inStockBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'In Stock'**
+  String get inStockBadge;
+
+  /// No description provided for @outOfStockStatusBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of Stock'**
+  String get outOfStockStatusBadge;
 
   /// No description provided for @sellerStockQtyLabel.
   ///
@@ -1981,6 +2035,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Phone / WhatsApp: +92 300 0000000\nEmail: support@sabziwala.pk\nHours: 8:00 AM – 10:00 PM (PKT)'**
   String get helpSupportContactBody;
+
+  /// No description provided for @themeSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get themeSectionTitle;
+
+  /// No description provided for @themeSystemOption.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystemOption;
+
+  /// No description provided for @themeLightOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLightOption;
+
+  /// No description provided for @themeDarkOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDarkOption;
 }
 
 class _AppLocalizationsDelegate

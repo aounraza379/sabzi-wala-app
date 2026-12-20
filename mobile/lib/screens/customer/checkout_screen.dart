@@ -10,6 +10,7 @@ import '../../models/discovery.dart';
 import '../../models/json_helpers.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
+import '../../widgets/brand_background.dart';
 import 'order_detail_screen.dart';
 
 String _generateUuidV4() {
@@ -482,9 +483,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.checkoutTitle)),
-      body: Form(
-        key: _formKey,
-        child: ListView(
+      body: BrandBackground(
+        subtle: true,
+        child: Form(
+          key: _formKey,
+          child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             if (fulfilment == 'DELIVERY') ...[
@@ -644,6 +647,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

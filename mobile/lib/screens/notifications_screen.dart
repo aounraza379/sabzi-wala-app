@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../models/notification.dart';
 import '../state/app_state.dart';
 import '../state/notification_state.dart';
+import '../widgets/brand_background.dart';
 import 'customer/order_detail_screen.dart';
 import 'seller_order_detail_screen.dart';
 
@@ -83,7 +84,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: BrandBackground(
+        subtle: true,
+        child: Column(
         children: [
           if (appState.canSwitchCustomerSeller)
             Padding(
@@ -197,6 +200,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ),
           ),
         ],
+      ),
       ),
     );
   }

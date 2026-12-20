@@ -154,7 +154,8 @@ export function SellerVerificationPage() {
       <div className="page-header">
         <h1 className="page-title">Seller Verification</h1>
         <p className="page-description">
-          Review seller verification submissions, inspect documents, and decide.
+          Review new vegetable shop applications, check their submitted documents, and approve or
+          reject them.
         </p>
       </div>
 

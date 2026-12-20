@@ -1,6 +1,9 @@
 {
   "@@locale": "en",
   "appTitle": "Sabzi Wala",
+  "appTagline": "Fresh Vegetables from Local Shops",
+  "showPasswordTooltip": "Show password",
+  "hidePasswordTooltip": "Hide password",
   "signIn": "Sign In",
   "signUp": "Sign Up",
   "resetPassword": "Reset Password",
@@ -82,6 +85,7 @@
   "outsideThreshold": "Outside delivery zone threshold",
   "openBadge": "Open",
   "closedBadge": "Closed",
+  "temporarilyClosedBadge": "Temporarily Closed",
   "kmAway": "{km} km",
   "@kmAway": {
     "placeholders": {
@@ -244,12 +248,27 @@
   "sellerSuggestGlobalProduct": "Suggest New Product",
   "sellerListingsTitle": "My Listings",
   "sellerAddListing": "Add Listing",
-  "sellerTitleEnLabel": "Title (EN)",
-  "sellerTitleUrLabel": "Title (UR)",
+  "sellerTitleEnLabel": "Item Name",
+  "sellerTitleUrLabel": "Urdu Name (Optional)",
   "sellerPricePkrLabel": "Price (PKR)",
   "sellerUnitTypeLabel": "Unit Type",
   "sellerCustomUnitLabel": "Custom Unit Label",
   "sellerStockModeLabel": "Stock Mode",
+  "stockModeCountLabel": "Count Stock (e.g. 50 kg)",
+  "stockModeToggleLabel": "Just Available / Out of Stock",
+  "stockLeftLabel": "{qty} {unit} left",
+  "@stockLeftLabel": {
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "inStockBadge": "In Stock",
+  "outOfStockStatusBadge": "Out of Stock",
   "sellerStockQtyLabel": "Stock Quantity",
   "sellerAvailableToggle": "Available for Sale",
   "sellerAcknowledgeUpdate": "Update from Global",
@@ -376,5 +395,9 @@
   "helpFaq3Q": "How do I become a verified seller?",
   "helpFaq3A": "Switch to Seller Mode from the menu, fill in your shop details, and upload a clear photo of your shopfront. Our team reviews applications quickly.",
   "helpSupportContactTitle": "Contact Support",
-  "helpSupportContactBody": "Phone / WhatsApp: +92 300 0000000\nEmail: support@sabziwala.pk\nHours: 8:00 AM – 10:00 PM (PKT)"
+  "helpSupportContactBody": "Phone / WhatsApp: +92 300 0000000\nEmail: support@sabziwala.pk\nHours: 8:00 AM – 10:00 PM (PKT)",
+  "themeSectionTitle": "Appearance",
+  "themeSystemOption": "System",
+  "themeLightOption": "Light",
+  "themeDarkOption": "Dark"
 }

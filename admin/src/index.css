@@ -81,6 +81,17 @@ input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #ffffff;
 }
 
 .brand-title {
@@ -390,6 +401,33 @@ input {
 .stat-value {
   font-size: 1.3rem;
   font-weight: 700;
+}
+
+.dashboard-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.dashboard-card:hover {
+  border-color: var(--sw-green-700);
+  box-shadow: 0 4px 12px rgba(27, 107, 58, 0.12);
+  transform: translateY(-1px);
+}
+
+.dashboard-card-count {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--sw-green-800);
+  line-height: 1.1;
+}
+
+.dashboard-card-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--sw-text-muted);
+  line-height: 1.45;
 }
 
 .spinner {

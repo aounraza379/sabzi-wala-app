@@ -129,7 +129,8 @@ export function CodDiscrepanciesPage() {
       <div className="page-header">
         <h1 className="page-title">COD Discrepancies</h1>
         <p className="page-description">
-          Investigate cash-on-delivery amount discrepancies between customer and seller confirmations.
+          Resolve cash-on-delivery disputes when the cash amount reported by the customer does not
+          match what the seller recorded.
         </p>
       </div>
 

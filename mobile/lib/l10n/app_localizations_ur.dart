@@ -13,6 +13,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get appTitle => 'سبزی والا';
 
   @override
+  String get appTagline => 'مقامی دکانوں سے تازہ سبزیاں';
+
+  @override
+  String get showPasswordTooltip => 'پاس ورڈ دکھائیں';
+
+  @override
+  String get hidePasswordTooltip => 'پاس ورڈ چھپائیں';
+
+  @override
   String get signIn => 'سائن ان';
 
   @override
@@ -235,6 +244,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get closedBadge => 'بند ہے';
+
+  @override
+  String get temporarilyClosedBadge => 'عارضی طور پر بند';
 
   @override
   String kmAway(String km) {
@@ -652,10 +664,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get sellerAddListing => 'نئی مصنوعات شامل کریں';
 
   @override
-  String get sellerTitleEnLabel => 'عنوان (انگریزی)';
+  String get sellerTitleEnLabel => 'آئٹم کا نام';
 
   @override
-  String get sellerTitleUrLabel => 'عنوان (اردو)';
+  String get sellerTitleUrLabel => 'اردو نام (اختیاری)';
 
   @override
   String get sellerPricePkrLabel => 'قیمت (روپے)';
@@ -668,6 +680,23 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get sellerStockModeLabel => 'اسٹاک موڈ';
+
+  @override
+  String get stockModeCountLabel => 'اسٹاک گنتی (مثلاً 50 کلو)';
+
+  @override
+  String get stockModeToggleLabel => 'صرف دستیاب / ختم';
+
+  @override
+  String stockLeftLabel(String qty, String unit) {
+    return '$qty $unit باقی';
+  }
+
+  @override
+  String get inStockBadge => 'دستیاب ہے';
+
+  @override
+  String get outOfStockStatusBadge => 'اسٹاک ختم';
 
   @override
   String get sellerStockQtyLabel => 'اسٹاک کی مقدار';
@@ -1007,4 +1036,16 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get helpSupportContactBody =>
       'فون / واٹس ایپ: +92 300 0000000\nای میل: support@sabziwala.pk\nاوقات: صبح 8:00 تا رات 10:00 بجے';
+
+  @override
+  String get themeSectionTitle => 'تھیم';
+
+  @override
+  String get themeSystemOption => 'سسٹم';
+
+  @override
+  String get themeLightOption => 'لائٹ';
+
+  @override
+  String get themeDarkOption => 'ڈارک';
 }

@@ -30,6 +30,7 @@ class AppState extends ChangeNotifier {
   AppMode _mode = AppMode.guest;
   AuthMe? _authMe;
   Locale _locale = const Locale('en');
+  ThemeMode _themeMode = ThemeMode.system;
   bool _isBootstrapping = false;
   bool _isBusy = false;
   bool _isAnonymized = false;
@@ -40,6 +41,7 @@ class AppState extends ChangeNotifier {
   AppMode get mode => _mode;
   AuthMe? get authMe => _authMe;
   Locale get locale => _locale;
+  ThemeMode get themeMode => _themeMode;
   bool get isBootstrapping => _isBootstrapping;
   bool get isBusy => _isBusy;
   bool get isAuthenticated => _authMe != null && !_isAnonymized;
@@ -73,6 +75,14 @@ class AppState extends ChangeNotifier {
       final savedLocale = await _storage.readPreferredLocale();
       if (savedLocale == 'en' || savedLocale == 'ur') {
         _locale = Locale(savedLocale!);
+      }
+      final savedTheme = await _storage.readThemeMode();
+      if (savedTheme == 'light') {
+        _themeMode = ThemeMode.light;
+      } else if (savedTheme == 'dark') {
+        _themeMode = ThemeMode.dark;
+      } else {
+        _themeMode = ThemeMode.system;
       }
       _rememberedEmail = await _authService.readRememberedEmail();
 
@@ -336,6 +346,22 @@ class AppState extends ChangeNotifier {
         // Keep local language change even if profile sync fails offline.
       }
     }
+  }
+
+  /// Updates the active theme mode (`system`, `light`, or `dark`) and persists
+  /// the selection locally.
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (_themeMode == mode) {
+      return;
+    }
+    _themeMode = mode;
+    final raw = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await _storage.saveThemeMode(raw);
+    notifyListeners();
   }
 
   Future<void> signOut() async {

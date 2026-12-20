@@ -241,7 +241,8 @@ export function GlobalLibraryPage() {
       <div className="page-header">
         <h1 className="page-title">Global Library</h1>
         <p className="page-description">
-          Review pending seller suggestions for new global produce items.
+          Master list of standard vegetables so sellers can import items with consistent names and
+          customers can compare prices across shops.
         </p>
       </div>
 

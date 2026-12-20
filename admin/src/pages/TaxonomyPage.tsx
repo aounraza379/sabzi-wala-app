@@ -58,7 +58,8 @@ export function TaxonomyPage() {
       <div className="page-header">
         <h1 className="page-title">Cities / Areas / Categories</h1>
         <p className="page-description">
-          Create and update curated cities, delivery areas, and marketplace categories.
+          Manage the supported cities, neighborhood delivery areas, and main product categories
+          shown across the app.
         </p>
       </div>
 

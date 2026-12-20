@@ -29,6 +29,7 @@ const SUPER_ADMIN_NAV_ITEMS: NavItem[] = [
 export function AdminLayout() {
   const { me, isSuperAdmin, signOut } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -47,10 +48,20 @@ export function AdminLayout() {
     <div className="admin-shell">
       <aside className="admin-sidebar" aria-label="Admin navigation">
         <div className="sidebar-brand">
-          <span className="brand-badge">SW</span>
+          {logoFailed ? (
+            <span className="brand-badge" aria-hidden="true">
+              SW
+            </span>
+          ) : (
+            <img
+              src="/logo.jpg"
+              alt="Sabzi Wala"
+              className="brand-logo"
+              onError={() => setLogoFailed(true)}
+            />
+          )}
           <div>
-            <div className="brand-title">Sabzi Wala</div>
-            <div className="brand-subtitle">Admin Console</div>
+            <div className="brand-title">Sabzi Wala — Admin Console</div>
           </div>
         </div>
 

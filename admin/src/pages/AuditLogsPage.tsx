@@ -80,7 +80,7 @@ export function AuditLogsPage() {
       <div className="page-header">
         <h1 className="page-title">Audit Logs</h1>
         <p className="page-description">
-          Inspect immutable administrative audit records with before/after JSON snapshots.
+          Permanent record of every action taken by admins.
         </p>
       </div>
 

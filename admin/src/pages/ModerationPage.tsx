@@ -316,8 +316,8 @@ export function ModerationPage() {
       <div className="page-header">
         <h1 className="page-title">Listing &amp; Review Moderation</h1>
         <p className="page-description">
-          Hide, restore or delist a seller listing, moderate a customer review, or apply an account
-          moderation action. Every action is audit-logged.
+          Hide or restore inappropriate product listings, remove abusive customer reviews, or
+          restrict misbehaving accounts. Every action is permanently recorded.
         </p>
       </div>
       <div className="split-grid">

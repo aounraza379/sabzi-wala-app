@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/json_helpers.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
+import '../../widgets/produce_image.dart';
 import 'checkout_screen.dart';
 
 class CartScreen extends StatefulWidget {
@@ -77,6 +78,11 @@ class _CartScreenState extends State<CartScreen> {
                 final item = items[index];
                 return Card(
                   child: ListTile(
+                    leading: ProduceImage(
+                      size: 48,
+                      titleEn: item.titleEn,
+                      titleUr: item.titleUr,
+                    ),
                     title: Text(item.localizedTitle(lang)),
                     subtitle: Text(
                       '${formatPkr(item.unitPricePkr)} / ${item.unitDisplay} • ${formatPkr(item.lineTotalPkr)}',
@@ -196,6 +202,12 @@ class _CartScreenState extends State<CartScreen> {
               final item = cart.items[index];
               return Card(
                 child: ListTile(
+                  leading: ProduceImage(
+                    size: 48,
+                    titleEn: item.titleEn,
+                    titleUr: item.titleUr,
+                    imageUrl: item.imagePath,
+                  ),
                   title: Text(item.localizedTitle(lang)),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

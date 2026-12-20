@@ -7,6 +7,9 @@ import '../../models/discovery.dart';
 import '../../models/json_helpers.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
+import '../../widgets/brand_background.dart';
+import '../../widgets/produce_image.dart';
+import '../../widgets/status_labels.dart';
 import 'compare_screen.dart';
 
 class ShopScreen extends StatefulWidget {
@@ -170,11 +173,13 @@ class _ShopScreenState extends State<ShopScreen>
           ],
         ),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Text(_error!))
-              : Column(
+      body: BrandBackground(
+        subtle: true,
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? Center(child: Text(_error!))
+                : Column(
                   children: [
                     if (_detail != null)
                       Container(
@@ -189,8 +194,10 @@ class _ShopScreenState extends State<ShopScreen>
                               label: Text(
                                 _detail!.isCurrentlyOpen
                                     ? l10n.openBadge
-                                    : (_detail!.closedReasonBadge ??
-                                        l10n.closedBadge),
+                                    : friendlyShopStatusLabel(
+                                        _detail!.closedReasonBadge,
+                                        l10n,
+                                      ),
                               ),
                               visualDensity: VisualDensity.compact,
                             ),
@@ -232,6 +239,7 @@ class _ShopScreenState extends State<ShopScreen>
                     ),
                   ],
                 ),
+      ),
     );
   }
 
@@ -289,6 +297,13 @@ class _ShopScreenState extends State<ShopScreen>
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
+                            ProduceImage(
+                              size: 64,
+                              titleEn: item.titleEn,
+                              titleUr: item.titleUr,
+                              imageUrl: item.imagePath,
+                            ),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

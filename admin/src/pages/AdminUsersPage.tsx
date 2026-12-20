@@ -109,8 +109,8 @@ export function AdminUsersPage() {
       <div className="page-header">
         <h1 className="page-title">Admin Users</h1>
         <p className="page-description">
-          Provision new Operational Admin accounts and revoke active Operational Admin access.
-          Super Admin accounts cannot be revoked here.
+          Add new Operational Admin team members or remove their access. Super Admin accounts cannot
+          be removed here.
         </p>
       </div>
 

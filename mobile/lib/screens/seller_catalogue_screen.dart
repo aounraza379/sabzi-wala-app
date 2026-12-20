@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../models/json_helpers.dart';
 import '../models/seller.dart';
 import '../state/seller_state.dart';
+import '../widgets/produce_image.dart';
 
 const List<String> kUnitTypes = [
   'kg',
@@ -218,13 +219,19 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
                 DropdownButtonFormField<String>(
                   key: const Key('listing_stock_mode_dropdown'),
                   initialValue: stockMode,
+                  isExpanded: true,
                   decoration:
                       InputDecoration(labelText: l10n.sellerStockModeLabel),
                   items: kStockModes
                       .map(
                         (m) => DropdownMenuItem<String>(
                           value: m,
-                          child: Text(m),
+                          child: Text(
+                            m == 'NUMERICAL'
+                                ? l10n.stockModeCountLabel
+                                : l10n.stockModeToggleLabel,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
                       .toList(),
@@ -268,14 +275,18 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
     final price = double.tryParse(priceCtrl.text.trim()) ?? 0;
     final stockQty =
         stockMode == 'NUMERICAL' ? double.tryParse(stockQtyCtrl.text.trim()) : null;
+    final trimmedTitleEn = titleEnCtrl.text.trim();
+    final trimmedTitleUr = titleUrCtrl.text.trim().isNotEmpty
+        ? titleUrCtrl.text.trim()
+        : trimmedTitleEn;
 
     if (existing == null) {
       await sellerState.createListing(
         sellerCategoryId: selectedCatId,
         globalProductId: fromGlobal?.id,
         marketplaceCategoryId: fromGlobal?.marketplaceCategoryId,
-        titleEn: titleEnCtrl.text.trim(),
-        titleUr: titleUrCtrl.text.trim(),
+        titleEn: trimmedTitleEn,
+        titleUr: trimmedTitleUr,
         pricePkr: price,
         unitType: unitType,
         customUnitLabel: unitType == 'custom' ? customUnitCtrl.text.trim() : null,
@@ -287,8 +298,8 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
       final updated = await sellerState.updateListing(
         existing.id,
         sellerCategoryId: selectedCatId,
-        titleEn: titleEnCtrl.text.trim(),
-        titleUr: titleUrCtrl.text.trim(),
+        titleEn: trimmedTitleEn,
+        titleUr: trimmedTitleUr,
         pricePkr: price,
         unitType: unitType,
         customUnitLabel: unitType == 'custom' ? customUnitCtrl.text.trim() : null,
@@ -392,13 +403,29 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
     );
 
     if (confirmed != true || !mounted) return;
+    final trimmedNameEn = nameEnCtrl.text.trim();
+    final trimmedNameUr = nameUrCtrl.text.trim().isNotEmpty
+        ? nameUrCtrl.text.trim()
+        : trimmedNameEn;
     await sellerState.submitGlobalProductSuggestion(
       suggestedMarketplaceCategoryId: mcatCtrl.text.trim(),
-      suggestedNameEn: nameEnCtrl.text.trim(),
-      suggestedNameUr: nameUrCtrl.text.trim(),
+      suggestedNameEn: trimmedNameEn,
+      suggestedNameUr: trimmedNameUr,
       suggestedUnitType: unitType,
       notes: notesCtrl.text.trim(),
     );
+  }
+
+  String _friendlyStockSummary(SellerListing listing, AppLocalizations l10n) {
+    if (listing.isNumerical && listing.stockQty != null) {
+      return l10n.stockLeftLabel(
+        formatQty(listing.stockQty!),
+        listing.unitDisplay,
+      );
+    }
+    return listing.sellerIsAvailable
+        ? l10n.inStockBadge
+        : l10n.outOfStockStatusBadge;
   }
 
   @override
@@ -485,6 +512,12 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
           for (final gp in sellerState.globalProducts)
             ListTile(
               dense: true,
+              leading: ProduceImage(
+                size: 44,
+                titleEn: gp.canonicalNameEn,
+                titleUr: gp.canonicalNameUr,
+                imageUrl: gp.referenceImagePath,
+              ),
               title: Text(gp.localizedName(lang)),
               subtitle: Text('${gp.defaultUnitType} • v${gp.currentVersion}'),
               trailing: OutlinedButton(
@@ -524,10 +557,27 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
                   children: [
                     Row(
                       children: [
+                        ProduceImage(
+                          size: 52,
+                          titleEn: listing.titleEn,
+                          titleUr: listing.titleUr,
+                          imageUrl: listing.imagePath,
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
-                            listing.localizedTitle(lang),
-                            style: Theme.of(context).textTheme.titleSmall,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                listing.localizedTitle(lang),
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${formatPkr(listing.pricePkr)} / ${listing.unitDisplay} • ${_friendlyStockSummary(listing, l10n)}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
                         ),
                         IconButton(
@@ -542,10 +592,6 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
                               sellerState.deleteListing(listing.id),
                         ),
                       ],
-                    ),
-                    Text(
-                      '${formatPkr(listing.pricePkr)} / ${listing.unitDisplay} • ${listing.stockMode}'
-                      '${listing.isNumerical && listing.stockQty != null ? ' (${formatQty(listing.stockQty!)})' : ''}',
                     ),
                     if (listing.isToggle)
                       SwitchListTile(

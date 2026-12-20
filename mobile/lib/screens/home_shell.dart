@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../state/app_state.dart';
 import '../state/notification_state.dart';
+import '../widgets/brand_background.dart';
+import '../widgets/produce_image.dart';
 import 'customer_shell.dart';
 import 'guest_shell.dart';
 import 'notifications_screen.dart';
@@ -103,14 +105,17 @@ class HomeShell extends StatelessWidget {
         ],
       ),
       drawer: _AppDrawer(appState: appState),
-      body: Column(
-        children: [
-          if (appState.isRestricted)
-            _RestrictedBanner(
-              restrictionUntil: appState.authMe?.restrictionUntil,
-            ),
-          Expanded(child: activeShell),
-        ],
+      body: BrandBackground(
+        subtle: true,
+        child: Column(
+          children: [
+            if (appState.isRestricted)
+              _RestrictedBanner(
+                restrictionUntil: appState.authMe?.restrictionUntil,
+              ),
+            Expanded(child: activeShell),
+          ],
+        ),
       ),
     );
   }
@@ -132,12 +137,79 @@ class _AppDrawer extends StatelessWidget {
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            UserAccountsDrawerHeader(
-              accountName: Text(
-                authMe?.fullName ?? l10n.guestMode,
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF1B5E20),
+                    Color(0xFF2E7D32),
+                  ],
+                ),
               ),
-              accountEmail: Text(
-                authMe?.email ?? '',
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.asset(
+                        kLogoAssetPath,
+                        key: const Key('drawer_logo_image'),
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 48,
+                          height: 48,
+                          color: const Color(0xFFE8F5E9),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.eco_rounded,
+                            color: Color(0xFF1B5E20),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          authMe?.fullName ?? l10n.guestMode,
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if ((authMe?.email ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            authMe!.email!,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.9),
+                                    ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             if (appState.canSwitchCustomerSeller) ...[

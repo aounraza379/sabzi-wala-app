@@ -241,10 +241,10 @@ void main() {
       await tester.tap(find.byKey(const Key('continue_as_guest_button')));
       await tester.pumpAndSettle();
 
-      // Open shop + closed shop with VACATION badge rendered
+      // Open shop + closed shop with friendly Vacation badge rendered
       expect(find.text('Fresh Mandi'), findsOneWidget);
       expect(find.text('Closed Shop'), findsOneWidget);
-      expect(find.text('VACATION'), findsOneWidget);
+      expect(find.text('Vacation'), findsOneWidget);
 
       // Toggle PICKUP & city_wide
       await tester.tap(find.byKey(const Key('fulfilment_pickup')));

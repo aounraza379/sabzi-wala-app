@@ -125,8 +125,8 @@ export function EscalationsPage() {
       <div className="page-header">
         <h1 className="page-title">Prep-Cancel Escalations</h1>
         <p className="page-description">
-          Inspect and resolve seller-rejected preparing-stage cancellation escalations ordered by SLA
-          deadline.
+          Handle cancellation requests where a customer wanted to cancel while the shop was already
+          preparing the order and the seller disagreed.
         </p>
       </div>
 
