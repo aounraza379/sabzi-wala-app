@@ -206,6 +206,64 @@ cd mobile && flutter analyze && flutter test -r expanded
 
 ---
 
+## Demo & Share Online Anywhere (Cloudflare Quick Tunnel — Free)
+
+Share your local Sabzi Wala backend (and optionally the Admin Dashboard) with anyone on any network (4G/5G, different Wi-Fi, remote reviewers) with **zero credit card, zero account, and zero code edits**.
+
+> **How it works:** Cloudflare Quick Tunnel generates a free temporary HTTPS URL (`https://<random-words>.trycloudflare.com`) that forwards traffic straight to your local FastAPI server. When you close the tunnel window, the URL stops working.
+
+### Step 1: One-Time Install (`cloudflared`)
+Run once in **Windows PowerShell** (then open a fresh PowerShell window so `cloudflared` is on your `PATH`):
+```powershell
+winget install --id Cloudflare.cloudflared
+```
+
+### Step 2: Start FastAPI Backend in Fast Demo Mode (No `--reload`)
+Open **Terminal 1** in the repo root:
+```powershell
+cd backend; python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+*(Optional: in another terminal, run `cd backend; python -m app.worker` if you want live order timers during the demo.)*
+
+### Step 3: Start the Cloudflare Quick Tunnel for the Backend
+Open **Terminal 2**:
+```powershell
+cloudflared tunnel --url http://localhost:8000
+```
+Wait a few seconds and copy the generated HTTPS URL printed in the box, e.g.:
+`https://quick-green-tomato.trycloudflare.com`
+
+Quick check in any browser (even on mobile data):
+`https://YOUR-BACKEND-TUNNEL.trycloudflare.com/health` → `{"status":"ok"}`
+
+### Step 4: Start the Admin Dashboard Pointed at the Tunnel URL
+Open **Terminal 3** in the repo root (no need to edit `admin/.env` or source code):
+```powershell
+$env:VITE_API_BASE_URL = "https://YOUR-BACKEND-TUNNEL.trycloudflare.com"
+cd admin; npm run dev
+```
+- Local access: open `http://localhost:5173`.
+- **Optional — share the Admin Web Panel online too:** open **Terminal 4** and run:
+  ```powershell
+  cloudflared tunnel --url http://localhost:5173
+  ```
+  Share the second `https://....trycloudflare.com` URL with your reviewer. (`admin/vite.config.ts` and FastAPI CORS already allow `https://*.trycloudflare.com`.)
+
+### Step 5: Point Flutter Mobile or Cloud APK at the Tunnel URL
+- **Option A — Run Flutter locally (Web / Emulator / USB device):**
+  ```powershell
+  cd mobile; flutter run `
+    --dart-define=API_BASE_URL=https://YOUR-BACKEND-TUNNEL.trycloudflare.com `
+    --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co `
+    --dart-define=SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+  ```
+- **Option B — Build a shareable Android APK on GitHub Actions (No Android Studio needed):**
+  1. Open your GitHub repo → **Actions → Build Android APK → Run workflow**.
+  2. Paste `https://YOUR-BACKEND-TUNNEL.trycloudflare.com` into the **`api_base_url`** input box and click **Run workflow**.
+  3. Download the `sabzi-wala-apk` artifact (~3–4 min), unzip `app-release.apk`, and send it to anyone to install and test from any network while your tunnel is running.
+
+---
+
 ## Additional Documentation
 
 - [DEPLOYMENT.md](DEPLOYMENT.md) — Production deployment runbook (Supabase, FastAPI + Worker, Admin Web, Flutter Android release, and pre-launch checklist).

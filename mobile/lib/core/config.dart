@@ -4,10 +4,17 @@
 class AppConfig {
   const AppConfig._();
 
-  static const String apiBaseUrl = String.fromEnvironment(
+  static const String _defaultApiBaseUrl = 'http://10.0.2.2:8000';
+
+  static const String _rawApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000',
+    defaultValue: _defaultApiBaseUrl,
   );
+
+  static String get apiBaseUrl {
+    final trimmed = _rawApiBaseUrl.trim();
+    return trimmed.isEmpty ? _defaultApiBaseUrl : trimmed;
+  }
 
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',

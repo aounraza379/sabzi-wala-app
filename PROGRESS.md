@@ -1,7 +1,7 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Fixed Admin Dashboard `npm run dev` on Windows Smart App Control (`task-admin-rollup-wasm-fix`, LOW) by adding `"overrides": { "rollup": "npm:@rollup/wasm-node" }` in `admin/package.json` and regenerating `admin/package-lock.json` (`npm run dev` ready in 584ms at `http://localhost:5173/`, `npm run build` green, `npm test -- --run` `106/106` passed; verified `scripts/cleanup_test_shops.py --dry-run` shows all 95 synthetic test shops already hidden).
-**Next:** Push `task-admin-rollup-wasm-fix` to GitHub and start the Admin Dashboard with `cd admin; npm run dev`.
+**Last done:** Added Cloudflare Quick Tunnel online demo support (`task-cloudflare-tunnel-demo`, LOW): enabled `https://*.trycloudflare.com` and `http://localhost:*` / `http://127.0.0.1:*` in FastAPI `CORSMiddleware` (`backend/app/main.py`), added `allowedHosts: [".trycloudflare.com"]` in `admin/vite.config.ts`, hardened `AppConfig.apiBaseUrl` blank-input fallback in `mobile/lib/core/config.dart`, and added copy-paste PowerShell tunnel commands in `README.md`.
+**Next:** Push `task-cloudflare-tunnel-demo` to GitHub and follow the `README.md` Cloudflare Quick Tunnel steps to share live demos.
 **Blockers:** None.
 
 ---
