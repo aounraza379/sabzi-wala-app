@@ -221,9 +221,9 @@ winget install --id Cloudflare.cloudflared
 ### Step 2: Start FastAPI Backend in Fast Demo Mode (No `--reload`)
 Open **Terminal 1** in the repo root:
 ```powershell
-cd backend; python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+cd backend; python -m app.run_server
 ```
-*(Optional: in another terminal, run `cd backend; python -m app.worker` if you want live order timers during the demo.)*
+*(Uses `WindowsSelectorEventLoopPolicy` automatically so `psycopg` async works cleanly on Windows without `--reload`. Optional: in another terminal, run `cd backend; python -m app.worker` if you want live order timers during the demo.)*
 
 ### Step 3: Start the Cloudflare Quick Tunnel for the Backend
 Open **Terminal 2**:

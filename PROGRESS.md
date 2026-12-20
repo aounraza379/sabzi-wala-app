@@ -1,6 +1,6 @@
 # Sabzi Wala — Project Progress
 
-**Last done:** Added Cloudflare Quick Tunnel online demo support (`task-cloudflare-tunnel-demo`, LOW): enabled `https://*.trycloudflare.com` and `http://localhost:*` / `http://127.0.0.1:*` in FastAPI `CORSMiddleware` (`backend/app/main.py`), added `allowedHosts: [".trycloudflare.com"]` in `admin/vite.config.ts`, hardened `AppConfig.apiBaseUrl` blank-input fallback in `mobile/lib/core/config.dart`, and added copy-paste PowerShell tunnel commands in `README.md`.
+**Last done:** Added Cloudflare Quick Tunnel online demo support & Windows-safe launcher (`task-cloudflare-tunnel-demo`, LOW): enabled `https://*.trycloudflare.com` and `http://localhost:*` / `http://127.0.0.1:*` in FastAPI `CORSMiddleware` (`backend/app/main.py`), added `allowedHosts: [".trycloudflare.com"]` in `admin/vite.config.ts`, hardened `AppConfig.apiBaseUrl` blank-input fallback in `mobile/lib/core/config.dart`, added `backend/app/run_server.py` (sets `WindowsSelectorEventLoopPolicy` before Uvicorn starts so `psycopg` async works without `--reload`), and updated `README.md` with copy-paste PowerShell tunnel commands. Live verified `/health`, `/health/db` (`db_role == "sabziwala_api_role"`), Admin Dashboard (`200`), and Worker.
 **Next:** Push `task-cloudflare-tunnel-demo` to GitHub and follow the `README.md` Cloudflare Quick Tunnel steps to share live demos.
 **Blockers:** None.
 
