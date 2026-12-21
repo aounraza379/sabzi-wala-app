@@ -40,11 +40,16 @@ void main() {
       await tester.pumpWidget(SabziWalaApp(appState: harness.appState));
       await tester.pumpAndSettle();
 
-      // Starts in Customer Mode with LTR English.
+      // Starts in Customer Mode with LTR English and clean AppBar (no "Customer Home" strip).
       expect(harness.appState.mode, AppMode.customer);
-      expect(find.text('Customer Home'), findsOneWidget);
+      expect(find.byKey(const Key('appbar_logo_image')), findsOneWidget);
+      expect(find.byKey(const Key('appbar_seller_badge')), findsNothing);
+      expect(find.text('Customer Home'), findsNothing);
+      expect(find.textContaining('— Customer Mode'), findsNothing);
       expect(
-        Directionality.of(tester.element(find.text('Customer Home'))),
+        Directionality.of(
+          tester.element(find.byKey(const Key('discovery_search_field'))),
+        ),
         TextDirection.ltr,
       );
 
@@ -55,6 +60,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(harness.appState.mode, AppMode.seller);
+      expect(find.byKey(const Key('appbar_seller_badge')), findsOneWidget);
       expect(find.byKey(const Key('seller_status_none')), findsOneWidget);
 
       // Open drawer and switch language to Urdu (ur) -> RTL + profile PATCH.

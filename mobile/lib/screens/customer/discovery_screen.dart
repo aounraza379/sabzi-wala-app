@@ -110,30 +110,28 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
     return Column(
       children: [
-        // Top header preserving existing Guest/Customer identifiers + quick sign-in for guest
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  appState.isAuthenticated
-                      ? l10n.customerHomeTitle
-                      : l10n.guestTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
+        // Compact guest sign-in bar (authenticated customers go straight to location/search)
+        if (!appState.isAuthenticated)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.guestTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              if (!appState.isAuthenticated)
                 FilledButton.tonal(
                   key: const Key('guest_sign_in_button'),
                   onPressed: () => appState.openAuthScreen(),
                   child: Text(l10n.signIn),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
 
         // Location & Fulfilment Controls
         Padding(
@@ -519,7 +517,7 @@ class _ShopCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const ShopBadge(size: 48),
+                ShopBadge(size: 48, imageUrl: shop.shopImageUrl),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

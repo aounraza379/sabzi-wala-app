@@ -136,19 +136,25 @@ class ProduceImage extends StatelessWidget {
   }
 }
 
-/// Rounded emerald-green shop badge for Discovery shop cards.
+/// Rounded shop photo or emerald-green storefront badge for Discovery & Shop headers.
 class ShopBadge extends StatelessWidget {
   const ShopBadge({
     super.key,
     this.size = 48,
     this.borderRadius = 12,
+    this.imageUrl,
   });
 
   final double size;
   final double borderRadius;
+  final String? imageUrl;
 
-  @override
-  Widget build(BuildContext context) {
+  bool get _hasNetworkUrl {
+    final trimmed = imageUrl?.trim().toLowerCase() ?? '';
+    return trimmed.startsWith('http://') || trimmed.startsWith('https://');
+  }
+
+  Widget _buildDefaultBadge() {
     return Container(
       width: size,
       height: size,
@@ -175,6 +181,23 @@ class ShopBadge extends StatelessWidget {
         Icons.storefront_rounded,
         color: Colors.white,
         size: size * 0.54,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_hasNetworkUrl) {
+      return _buildDefaultBadge();
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: Image.network(
+        imageUrl!.trim(),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _buildDefaultBadge(),
       ),
     );
   }

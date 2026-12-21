@@ -47,6 +47,8 @@ from app.schemas.seller import (
     ServiceAreaItem,
     ServiceAreasPutRequest,
     ServiceAreasResponse,
+    ShopImageUploadUrlRequest,
+    ShopImageUploadUrlResponse,
     VerificationDocumentInput,
     VerificationDocumentItem,
     VerificationRequestSummary,
@@ -55,8 +57,12 @@ from app.schemas.seller import (
 )
 from app.services.storage import (
     SignedUploadUrlResult,
+    build_public_shop_image_url,
+    build_shop_image_path,
     build_verification_doc_path,
+    create_signed_shop_image_upload_url,
     create_signed_verification_upload_url,
+    validate_owned_shop_image_path,
     validate_owned_verification_path,
     validate_verification_doc_meta,
 )
@@ -69,6 +75,18 @@ def get_signed_upload_url_creator() -> Callable[[str, Settings], Awaitable[Signe
 
     async def _creator(storage_path: str, settings: Settings) -> SignedUploadUrlResult:
         return await create_signed_verification_upload_url(
+            storage_path=storage_path,
+            settings=settings,
+        )
+
+    return _creator
+
+
+def get_shop_image_upload_url_creator() -> Callable[[str, Settings], Awaitable[SignedUploadUrlResult]]:
+    """Injectable shop image signed upload URL creator (override in tests)."""
+
+    async def _creator(storage_path: str, settings: Settings) -> SignedUploadUrlResult:
+        return await create_signed_shop_image_upload_url(
             storage_path=storage_path,
             settings=settings,
         )
@@ -535,6 +553,36 @@ async def submit_additional_verification(
 
 
 # ---------------------------------------------------------------------------
+# 4a. POST /api/v1/seller/profile/image-upload-url
+# ---------------------------------------------------------------------------
+
+
+@router.post("/profile/image-upload-url", response_model=ShopImageUploadUrlResponse)
+@limiter.limit(RATE_LIMIT_SIGNED_UPLOAD)
+async def create_shop_image_upload_url(
+    request: Request,
+    response: Response,
+    payload: ShopImageUploadUrlRequest,
+    current_user: CurrentUser = Depends(require_seller),
+    settings: Settings = Depends(get_settings),
+    signed_url_creator: Callable[[str, Settings], Awaitable[SignedUploadUrlResult]] = Depends(
+        get_shop_image_upload_url_creator
+    ),
+) -> ShopImageUploadUrlResponse:
+    """Validate MIME & size (<= 2 MB) and return a 5-min signed upload URL in `shop-images`."""
+    normalized_mime = validate_verification_doc_meta(payload.mime_type, payload.file_size_bytes)
+    storage_path = build_shop_image_path(current_user.id, normalized_mime)
+    result = await signed_url_creator(storage_path, settings)
+    return ShopImageUploadUrlResponse(
+        bucket=result.bucket,
+        storage_path=result.storage_path,
+        upload_url=result.upload_url,
+        token=result.token,
+        expires_in_seconds=result.expires_in_seconds,
+    )
+
+
+# ---------------------------------------------------------------------------
 # 4. GET /api/v1/seller/profile
 # ---------------------------------------------------------------------------
 
@@ -545,6 +593,7 @@ async def get_seller_profile(
     request: Request,
     response: Response,
     current_user: CurrentUser = Depends(require_seller),
+    settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_db),
 ) -> SellerProfileResponse:
     """Return seller profile, latest verification status, availability, hours, and service areas (`06` §5)."""
@@ -555,7 +604,7 @@ async def get_seller_profile(
                 """
                 SELECT id, user_id, city_id, area_id,
                        shop_name_en, shop_name_ur, owner_full_name,
-                       contact_phone, shop_address, lat, lng,
+                       contact_phone, shop_address, shop_image_path, lat, lng,
                        verification_status,
                        is_manually_open, temp_closed_until, temp_close_reason,
                        vacation_start_date, vacation_end_date,
@@ -666,6 +715,8 @@ async def get_seller_profile(
         owner_full_name=sp["owner_full_name"],
         contact_phone=sp["contact_phone"],
         shop_address=sp["shop_address"],
+        shop_image_path=sp["shop_image_path"],
+        shop_image_url=build_public_shop_image_url(sp["shop_image_path"], settings=settings),
         lat=sp["lat"],
         lng=sp["lng"],
         verification_status=sp["verification_status"],
@@ -720,6 +771,7 @@ async def update_seller_profile(
     response: Response,
     payload: SellerProfileUpdateRequest,
     current_user: CurrentUser = Depends(require_seller),
+    settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_db),
 ) -> SellerProfilePatchResponse:
     """Update seller shop names, phone, fulfilment toggles, delivery fee/radius, min order (`06` §5)."""
@@ -765,6 +817,16 @@ async def update_seller_profile(
     if "min_order_amount_pkr" in payload.model_fields_set:
         set_clauses.append("min_order_amount_pkr = :min_order_amount_pkr")
         params["min_order_amount_pkr"] = payload.min_order_amount_pkr
+    if "shop_image_path" in payload.model_fields_set:
+        if payload.shop_image_path is not None:
+            cleaned_image_path = validate_owned_shop_image_path(
+                current_user.id,
+                payload.shop_image_path,
+            )
+            params["shop_image_path"] = cleaned_image_path
+        else:
+            params["shop_image_path"] = None
+        set_clauses.append("shop_image_path = :shop_image_path")
 
     updated = (
         await session.execute(
@@ -776,7 +838,7 @@ async def update_seller_profile(
                 RETURNING id, shop_name_en, shop_name_ur, contact_phone,
                           pickup_enabled, delivery_enabled,
                           default_delivery_fee_pkr, max_delivery_radius_km,
-                          min_order_amount_pkr, updated_at
+                          min_order_amount_pkr, shop_image_path, updated_at
                 """
             ),
             params,
@@ -793,6 +855,8 @@ async def update_seller_profile(
         default_delivery_fee_pkr=updated["default_delivery_fee_pkr"],
         max_delivery_radius_km=updated["max_delivery_radius_km"],
         min_order_amount_pkr=updated["min_order_amount_pkr"],
+        shop_image_path=updated["shop_image_path"],
+        shop_image_url=build_public_shop_image_url(updated["shop_image_path"], settings=settings),
         updated_at=updated["updated_at"],
     )
 

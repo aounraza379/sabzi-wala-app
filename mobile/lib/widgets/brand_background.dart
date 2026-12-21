@@ -9,21 +9,21 @@ import 'produce_image.dart';
 ///
 /// - `subtle: false` renders the crisp full-bleed artwork (used on Login/Signup
 ///   and Splash screens).
-/// - `subtle: true` applies a soft blur (`BackdropFilter`) and a high-opacity
-///   surface tint (`~84%`) so inner screens keep brand continuity without
-///   distracting from products, prices, or actions.
+/// - `subtle: true` applies a gentle blur (`BackdropFilter`) and a translucent
+///   surface tint (`~58%` light / `~62%` dark) so inner screens show tasteful
+///   brand artwork while keeping cards and text readable.
 class BrandBackground extends StatelessWidget {
   const BrandBackground({
     super.key,
     required this.child,
     this.subtle = true,
-    this.overlayOpacity = 0.85,
-    this.blurSigma = 6.0,
+    this.overlayOpacity,
+    this.blurSigma = 1.8,
   });
 
   final Widget child;
   final bool subtle;
-  final double overlayOpacity;
+  final double? overlayOpacity;
   final double blurSigma;
 
   @override
@@ -32,6 +32,7 @@ class BrandBackground extends StatelessWidget {
     final assetPath = isDark ? kBgDarkAssetPath : kBgLightAssetPath;
     final fallbackColor =
         isDark ? const Color(0xFF0F172A) : const Color(0xFFF5FAF5);
+    final effectiveOpacity = overlayOpacity ?? (isDark ? 0.62 : 0.58);
 
     return Stack(
       fit: StackFit.expand,
@@ -52,7 +53,7 @@ class BrandBackground extends StatelessWidget {
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
                 child: ColoredBox(
-                  color: fallbackColor.withValues(alpha: overlayOpacity),
+                  color: fallbackColor.withValues(alpha: effectiveOpacity),
                 ),
               ),
             ),

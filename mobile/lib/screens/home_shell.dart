@@ -56,15 +56,6 @@ class HomeShell extends StatelessWidget {
       );
     }
 
-    final String modeTitle;
-    if (!appState.isAuthenticated || appState.mode == AppMode.guest) {
-      modeTitle = l10n.guestMode;
-    } else if (appState.mode == AppMode.seller) {
-      modeTitle = l10n.sellerMode;
-    } else {
-      modeTitle = l10n.customerMode;
-    }
-
     final Widget activeShell;
     if (!appState.isAuthenticated || appState.mode == AppMode.guest) {
       activeShell = const GuestShell();
@@ -79,10 +70,70 @@ class HomeShell extends StatelessWidget {
     final unreadCount = showNotificationsBell
         ? context.watch<NotificationState>().unreadCount
         : 0;
+    final showSellerBadge =
+        appState.isAuthenticated && appState.mode == AppMode.seller;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${l10n.appTitle} — $modeTitle'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                kLogoAssetPath,
+                key: const Key('appbar_logo_image'),
+                width: 32,
+                height: 32,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  width: 32,
+                  height: 32,
+                  color: const Color(0xFFE8F5E9),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.eco_rounded,
+                    size: 18,
+                    color: Color(0xFF1B5E20),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                l10n.appTitle,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (showSellerBadge) ...[
+              const SizedBox(width: 8),
+              Container(
+                key: const Key('appbar_seller_badge'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Text(
+                  appState.locale.languageCode == 'ur'
+                      ? l10n.sellerMode
+                      : 'Seller',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+            ],
+          ],
+        ),
         actions: [
           if (showNotificationsBell)
             IconButton(

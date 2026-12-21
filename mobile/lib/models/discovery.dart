@@ -105,6 +105,7 @@ class ShopSummary {
     required this.shopNameEn,
     required this.shopNameUr,
     this.shopAddress,
+    this.shopImageUrl,
     required this.lat,
     required this.lng,
     required this.distanceKm,
@@ -124,6 +125,7 @@ class ShopSummary {
   final String shopNameEn;
   final String shopNameUr;
   final String? shopAddress;
+  final String? shopImageUrl;
   final double lat;
   final double lng;
   final double distanceKm;
@@ -147,6 +149,7 @@ class ShopSummary {
       shopNameEn: (json['shop_name_en'] as String?) ?? '',
       shopNameUr: (json['shop_name_ur'] as String?) ?? '',
       shopAddress: json['shop_address'] as String?,
+      shopImageUrl: json['shop_image_url'] as String?,
       lat: parseDouble(json['lat']),
       lng: parseDouble(json['lng']),
       distanceKm: parseDouble(json['distance_km']),
@@ -243,6 +246,7 @@ class ShopDetail {
     required this.shopNameEn,
     required this.shopNameUr,
     this.shopAddress,
+    this.shopImageUrl,
     required this.lat,
     required this.lng,
     this.distanceKm,
@@ -267,6 +271,7 @@ class ShopDetail {
   final String shopNameEn;
   final String shopNameUr;
   final String? shopAddress;
+  final String? shopImageUrl;
   final double lat;
   final double lng;
   final double? distanceKm;
@@ -298,6 +303,7 @@ class ShopDetail {
       shopNameEn: (json['shop_name_en'] as String?) ?? '',
       shopNameUr: (json['shop_name_ur'] as String?) ?? '',
       shopAddress: json['shop_address'] as String?,
+      shopImageUrl: json['shop_image_url'] as String?,
       lat: parseDouble(json['lat']),
       lng: parseDouble(json['lng']),
       distanceKm: parseDoubleOrNull(json['distance_km']),

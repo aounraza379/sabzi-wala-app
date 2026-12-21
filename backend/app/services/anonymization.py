@@ -240,6 +240,7 @@ async def execute_anonymization_tx(
                 SET owner_full_name = NULL,
                     contact_phone = NULL,
                     shop_address = NULL,
+                    shop_image_path = NULL,
                     lat = NULL,
                     lng = NULL,
                     is_manually_open = FALSE,

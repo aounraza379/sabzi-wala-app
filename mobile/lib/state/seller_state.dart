@@ -294,6 +294,8 @@ class SellerState extends ChangeNotifier {
     double? defaultDeliveryFeePkr,
     double? maxDeliveryRadiusKm,
     double? minOrderAmountPkr,
+    String? shopImagePath,
+    bool clearShopImage = false,
   }) async {
     _isBusy = true;
     _errorMessage = null;
@@ -310,6 +312,41 @@ class SellerState extends ChangeNotifier {
         defaultDeliveryFeePkr: defaultDeliveryFeePkr,
         maxDeliveryRadiusKm: maxDeliveryRadiusKm,
         minOrderAmountPkr: minOrderAmountPkr,
+        shopImagePath: shopImagePath,
+        clearShopImage: clearShopImage,
+      );
+      _profile = await _apiClient.getSellerProfile();
+      return true;
+    } catch (err) {
+      _captureError(err);
+      return false;
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> uploadAndSaveShopImage({
+    required Uint8List bytes,
+    required String mimeType,
+  }) async {
+    _isBusy = true;
+    _errorMessage = null;
+    _errorCode = null;
+    notifyListeners();
+
+    try {
+      final uploadInfo = await _apiClient.requestShopImageUploadUrl(
+        mimeType: mimeType,
+        fileSizeBytes: bytes.length,
+      );
+      await _apiClient.uploadToSignedUrl(
+        uploadInfo.uploadUrl,
+        bytes,
+        mimeType,
+      );
+      await _apiClient.patchSellerProfile(
+        shopImagePath: uploadInfo.storagePath,
       );
       _profile = await _apiClient.getSellerProfile();
       return true;

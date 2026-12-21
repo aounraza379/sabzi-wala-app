@@ -370,6 +370,8 @@ void main() {
 
       final profileBtn = find.byKey(const Key('setup_save_profile_btn'));
       await tester.scrollUntilVisible(profileBtn, 200, scrollable: listFinder);
+      await tester.ensureVisible(profileBtn);
+      await tester.pumpAndSettle();
       await tester.tap(profileBtn);
       await tester.pumpAndSettle();
 

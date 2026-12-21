@@ -1,10 +1,33 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../core/validators.dart';
 import '../l10n/app_localizations.dart';
 import '../models/seller.dart';
 import '../state/seller_state.dart';
+import '../widgets/produce_image.dart';
+
+class PickedShopImage {
+  const PickedShopImage({
+    required this.bytes,
+    required this.mimeType,
+  });
+
+  final Uint8List bytes;
+  final String mimeType;
+}
+
+typedef ShopImagePicker = Future<PickedShopImage?> Function(ImageSource source);
+
+String _mimeTypeFromFilename(String name) {
+  final lower = name.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
 
 const List<String> _dayNames = [
   'Mon',
@@ -17,9 +40,14 @@ const List<String> _dayNames = [
 ];
 
 /// Shop setup screen for `SellerStatus.verifiedActive`:
-/// profile editor, availability toggles, 7-day opening hours, and service areas.
+/// shop photo, profile editor, availability toggles, 7-day opening hours, and service areas.
 class SellerSetupScreen extends StatefulWidget {
-  const SellerSetupScreen({super.key});
+  const SellerSetupScreen({
+    super.key,
+    this.shopImagePicker,
+  });
+
+  final ShopImagePicker? shopImagePicker;
 
   @override
   State<SellerSetupScreen> createState() => _SellerSetupScreenState();
@@ -43,6 +71,7 @@ class _SellerSetupScreenState extends State<SellerSetupScreen> {
   final Map<String, TextEditingController> _areaFeeCtrls = {};
   final Set<String> _selectedAreaIds = {};
   String? _hydratedProfileId;
+  Uint8List? _localPreviewBytes;
 
   @override
   void initState() {
@@ -97,6 +126,66 @@ class _SellerSetupScreenState extends State<SellerSetupScreen> {
       _areaFeeCtrls.putIfAbsent(sa.areaId, TextEditingController.new).text =
           sa.deliveryFeeOverridePkr?.toStringAsFixed(0) ?? '';
     }
+  }
+
+  Future<void> _pickAndUploadShopPhoto(ImageSource source) async {
+    final PickedShopImage? picked;
+    if (widget.shopImagePicker != null) {
+      picked = await widget.shopImagePicker!(source);
+    } else {
+      final picker = ImagePicker();
+      final file = await picker.pickImage(
+        source: source,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      picked = PickedShopImage(
+        bytes: bytes,
+        mimeType: _mimeTypeFromFilename(file.name),
+      );
+    }
+    if (picked == null || !mounted) return;
+    setState(() => _localPreviewBytes = picked!.bytes);
+    final sellerState = context.read<SellerState>();
+    final ok = await sellerState.uploadAndSaveShopImage(
+      bytes: picked.bytes,
+      mimeType: picked.mimeType,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _localPreviewBytes = null);
+    }
+    final lang = Localizations.localeOf(context).languageCode;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? (lang == 'ur' ? 'دکان کی تصویر محفوظ ہو گئی۔' : 'Shop photo updated.')
+              : (sellerState.errorMessage ?? 'Failed to upload shop photo.'),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _removeShopPhoto() async {
+    final sellerState = context.read<SellerState>();
+    final ok = await sellerState.updateProfile(clearShopImage: true);
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _localPreviewBytes = null);
+    }
+    final lang = Localizations.localeOf(context).languageCode;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? (lang == 'ur' ? 'دکان کی تصویر ہٹا دی گئی۔' : 'Shop photo removed.')
+              : (sellerState.errorMessage ?? 'Failed to remove shop photo.'),
+        ),
+      ),
+    );
   }
 
   Future<void> _saveProfile() async {
@@ -204,11 +293,111 @@ class _SellerSetupScreenState extends State<SellerSetupScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final hasShopPhoto = (profile?.shopImagePath ?? '').isNotEmpty ||
+        (profile?.shopImageUrl ?? '').isNotEmpty ||
+        _localPreviewBytes != null;
+
     return RefreshIndicator(
       onRefresh: sellerState.loadProfile,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            key: const Key('setup_shop_photo_card'),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    lang == 'ur' ? 'دکان کی تصویر' : 'Shop Photo',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (_localPreviewBytes != null)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.memory(
+                            _localPreviewBytes!,
+                            key: const Key('setup_shop_photo_preview'),
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => ShopBadge(
+                              size: 72,
+                              borderRadius: 14,
+                              imageUrl: profile?.shopImageUrl,
+                            ),
+                          ),
+                        )
+                      else
+                        ShopBadge(
+                          key: const Key('setup_shop_photo_badge'),
+                          size: 72,
+                          borderRadius: 14,
+                          imageUrl: profile?.shopImageUrl,
+                        ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              key: const Key('setup_shop_photo_camera_btn'),
+                              onPressed: sellerState.isBusy
+                                  ? null
+                                  : () => _pickAndUploadShopPhoto(
+                                        ImageSource.camera,
+                                      ),
+                              icon: const Icon(
+                                Icons.camera_alt_outlined,
+                                size: 18,
+                              ),
+                              label: Text(l10n.takePhotoCamera),
+                            ),
+                            OutlinedButton.icon(
+                              key: const Key('setup_shop_photo_gallery_btn'),
+                              onPressed: sellerState.isBusy
+                                  ? null
+                                  : () => _pickAndUploadShopPhoto(
+                                        ImageSource.gallery,
+                                      ),
+                              icon: const Icon(
+                                Icons.photo_library_outlined,
+                                size: 18,
+                              ),
+                              label: Text(l10n.chooseFromGallery),
+                            ),
+                            if (hasShopPhoto)
+                              TextButton.icon(
+                                key: const Key('setup_shop_photo_remove_btn'),
+                                onPressed: sellerState.isBusy
+                                    ? null
+                                    : _removeShopPhoto,
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  lang == 'ur'
+                                      ? 'تصویر ہٹائیں'
+                                      : 'Remove Photo',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),

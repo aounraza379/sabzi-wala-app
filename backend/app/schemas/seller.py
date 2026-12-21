@@ -41,6 +41,19 @@ class VerificationUploadUrlResponse(BaseModel):
     expires_in_seconds: int
 
 
+class ShopImageUploadUrlRequest(BaseModel):
+    mime_type: str = Field(..., min_length=1, max_length=128)
+    file_size_bytes: int
+
+
+class ShopImageUploadUrlResponse(BaseModel):
+    bucket: str
+    storage_path: str
+    upload_url: str
+    token: str | None = None
+    expires_in_seconds: int
+
+
 # ---------------------------------------------------------------------------
 # 2 & 3. Seller onboarding & additional verification
 # ---------------------------------------------------------------------------
@@ -164,6 +177,8 @@ class SellerProfileResponse(BaseModel):
     owner_full_name: str | None = None
     contact_phone: str | None = None
     shop_address: str | None = None
+    shop_image_path: str | None = None
+    shop_image_url: str | None = None
     lat: float | None = None
     lng: float | None = None
     verification_status: str
@@ -191,6 +206,7 @@ class SellerProfileUpdateRequest(BaseModel):
     default_delivery_fee_pkr: Decimal | None = Field(default=None, ge=Decimal("0"), le=Decimal("99999999.99"))
     max_delivery_radius_km: Decimal | None = Field(default=None, gt=Decimal("0"), le=Decimal("999.99"))
     min_order_amount_pkr: Decimal | None = Field(default=None, ge=Decimal("0"), le=Decimal("99999999.99"))
+    shop_image_path: str | None = Field(default=None, max_length=512)
 
     @field_validator("default_delivery_fee_pkr", "max_delivery_radius_km", "min_order_amount_pkr", mode="after")
     @classmethod
@@ -231,6 +247,8 @@ class SellerProfilePatchResponse(BaseModel):
     default_delivery_fee_pkr: Decimal
     max_delivery_radius_km: Decimal | None = None
     min_order_amount_pkr: Decimal | None = None
+    shop_image_path: str | None = None
+    shop_image_url: str | None = None
     updated_at: datetime
 
 

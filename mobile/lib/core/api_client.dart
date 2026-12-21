@@ -732,6 +732,23 @@ class ApiClient {
   // Seller Setup & Profile
   // ---------------------------------------------------------------------------
 
+  /// `POST /api/v1/seller/profile/image-upload-url`
+  Future<VerificationUploadUrl> requestShopImageUploadUrl({
+    required String mimeType,
+    required int fileSizeBytes,
+  }) async {
+    final headers = await _buildHeaders(hasBody: true);
+    final response = await _httpClient.post(
+      _uri('/api/v1/seller/profile/image-upload-url'),
+      headers: headers,
+      body: jsonEncode({
+        'mime_type': mimeType,
+        'file_size_bytes': fileSizeBytes,
+      }),
+    );
+    return VerificationUploadUrl.fromJson(_decodeJsonObject(response));
+  }
+
   /// `GET /api/v1/seller/profile`
   Future<SellerProfile> getSellerProfile() async {
     final headers = await _buildHeaders();
@@ -752,6 +769,8 @@ class ApiClient {
     double? defaultDeliveryFeePkr,
     double? maxDeliveryRadiusKm,
     double? minOrderAmountPkr,
+    String? shopImagePath,
+    bool clearShopImage = false,
   }) async {
     final headers = await _buildHeaders(hasBody: true);
     final payload = <String, dynamic>{
@@ -766,6 +785,10 @@ class ApiClient {
         'max_delivery_radius_km': maxDeliveryRadiusKm.toStringAsFixed(2),
       if (minOrderAmountPkr != null)
         'min_order_amount_pkr': minOrderAmountPkr.toStringAsFixed(2),
+      if (clearShopImage)
+        'shop_image_path': null
+      else
+        'shop_image_path': ?shopImagePath,
     };
     final response = await _httpClient.patch(
       _uri('/api/v1/seller/profile'),

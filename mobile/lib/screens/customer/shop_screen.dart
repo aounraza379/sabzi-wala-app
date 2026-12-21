@@ -186,40 +186,54 @@ class _ShopScreenState extends State<ShopScreen>
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         color: Theme.of(context).colorScheme.surfaceContainerLow,
-                        child: Wrap(
-                          spacing: 12,
-                          runSpacing: 4,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Chip(
-                              label: Text(
-                                _detail!.isCurrentlyOpen
-                                    ? l10n.openBadge
-                                    : friendlyShopStatusLabel(
-                                        _detail!.closedReasonBadge,
-                                        l10n,
-                                      ),
-                              ),
-                              visualDensity: VisualDensity.compact,
+                            ShopBadge(
+                              size: 52,
+                              imageUrl: _detail?.shopImageUrl ??
+                                  widget.shopSummary?.shopImageUrl,
                             ),
-                            Text(
-                              l10n.deliveryFeeLabel(
-                                _detail!.effectiveDeliveryFeePkr <= 0
-                                    ? l10n.freeLabel
-                                    : formatPkr(
-                                        _detail!.effectiveDeliveryFeePkr,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Wrap(
+                                spacing: 12,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Chip(
+                                    label: Text(
+                                      _detail!.isCurrentlyOpen
+                                          ? l10n.openBadge
+                                          : friendlyShopStatusLabel(
+                                              _detail!.closedReasonBadge,
+                                              l10n,
+                                            ),
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  Text(
+                                    l10n.deliveryFeeLabel(
+                                      _detail!.effectiveDeliveryFeePkr <= 0
+                                          ? l10n.freeLabel
+                                          : formatPkr(
+                                              _detail!.effectiveDeliveryFeePkr,
+                                            ),
+                                    ),
+                                  ),
+                                  if (_detail!.minOrderAmountPkr != null)
+                                    Text(
+                                      l10n.minOrderLabel(
+                                        formatPkr(_detail!.minOrderAmountPkr!),
                                       ),
+                                    ),
+                                  if (_detail!.avgRating != null)
+                                    Text(
+                                      '★ ${_detail!.avgRating!.toStringAsFixed(1)} (${_detail!.ratingCount})',
+                                    ),
+                                ],
                               ),
                             ),
-                            if (_detail!.minOrderAmountPkr != null)
-                              Text(
-                                l10n.minOrderLabel(
-                                  formatPkr(_detail!.minOrderAmountPkr!),
-                                ),
-                              ),
-                            if (_detail!.avgRating != null)
-                              Text(
-                                '★ ${_detail!.avgRating!.toStringAsFixed(1)} (${_detail!.ratingCount})',
-                              ),
                           ],
                         ),
                       ),

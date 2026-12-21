@@ -248,6 +248,8 @@ class SellerProfile {
     this.ownerFullName,
     this.contactPhone,
     this.shopAddress,
+    this.shopImagePath,
+    this.shopImageUrl,
     this.lat,
     this.lng,
     required this.verificationStatus,
@@ -275,6 +277,8 @@ class SellerProfile {
   final String? ownerFullName;
   final String? contactPhone;
   final String? shopAddress;
+  final String? shopImagePath;
+  final String? shopImageUrl;
   final double? lat;
   final double? lng;
   final String verificationStatus;
@@ -308,6 +312,8 @@ class SellerProfile {
       ownerFullName: json['owner_full_name'] as String?,
       contactPhone: json['contact_phone'] as String?,
       shopAddress: json['shop_address'] as String?,
+      shopImagePath: json['shop_image_path'] as String?,
+      shopImageUrl: json['shop_image_url'] as String?,
       lat: parseDoubleOrNull(json['lat']),
       lng: parseDoubleOrNull(json['lng']),
       verificationStatus: (json['verification_status'] as String?) ?? '',

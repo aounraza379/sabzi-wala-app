@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.rate_limit import RATE_LIMIT_GUEST_DISCOVERY, limiter
@@ -38,6 +39,7 @@ from app.services.geo import (
     get_local_clock,
     haversine_km_sql,
 )
+from app.services.storage import build_public_shop_image_url
 
 router = APIRouter(prefix="/discovery", tags=["discovery"])
 
@@ -133,6 +135,7 @@ def _build_coverage_cte_sql(
                 sp.shop_name_en,
                 sp.shop_name_ur,
                 sp.shop_address,
+                sp.shop_image_path,
                 sp.lat,
                 sp.lng,
                 {dist_sql} AS distance_km,
@@ -156,7 +159,7 @@ def _build_coverage_cte_sql(
     return cte_sql, extra_params
 
 
-def _row_to_shop_summary(row: dict) -> DiscoveryShopSummary:
+def _row_to_shop_summary(row: dict, settings: Settings | None = None) -> DiscoveryShopSummary:
     return DiscoveryShopSummary(
         seller_id=row["seller_id"],
         city_id=row["city_id"],
@@ -164,6 +167,10 @@ def _row_to_shop_summary(row: dict) -> DiscoveryShopSummary:
         shop_name_en=row["shop_name_en"],
         shop_name_ur=row["shop_name_ur"],
         shop_address=row["shop_address"],
+        shop_image_url=build_public_shop_image_url(
+            row.get("shop_image_path"),
+            settings=settings,
+        ),
         lat=float(row["lat"]),
         lng=float(row["lng"]),
         distance_km=round(float(row["distance_km"]), 3),
@@ -210,6 +217,7 @@ async def discover_shops(
     limit: int = Query(default=20, ge=1, le=20),
     offset: int = Query(default=0, ge=0),
     now_utc: datetime = Depends(get_utc_now),
+    settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[DiscoveryShopSummary]:
     """2-tier open-first, nearest-first shop discovery (`06` §4.1)."""
@@ -264,7 +272,7 @@ async def discover_shops(
     ).mappings().all()
 
     return build_paginated_response(
-        items=[_row_to_shop_summary(dict(r)) for r in rows],
+        items=[_row_to_shop_summary(dict(r), settings=settings) for r in rows],
         total=total,
         limit=limit,
         offset=offset,
@@ -281,6 +289,7 @@ async def get_shop_detail(
     lng: float | None = Query(default=None, ge=-180.0, le=180.0),
     area_id: uuid.UUID | None = Query(default=None),
     now_utc: datetime = Depends(get_utc_now),
+    settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_db),
 ) -> DiscoveryShopDetail:
     """Public detail for a single VERIFIED_ACTIVE shop (`06` §4)."""
@@ -330,6 +339,7 @@ async def get_shop_detail(
                     sp.shop_name_en,
                     sp.shop_name_ur,
                     sp.shop_address,
+                    sp.shop_image_path,
                     sp.lat,
                     sp.lng,
                     {dist_expr} AS distance_km,
@@ -414,6 +424,10 @@ async def get_shop_detail(
         shop_name_en=shop_row["shop_name_en"],
         shop_name_ur=shop_row["shop_name_ur"],
         shop_address=shop_row["shop_address"],
+        shop_image_url=build_public_shop_image_url(
+            shop_row["shop_image_path"],
+            settings=settings,
+        ),
         lat=float(shop_row["lat"]),
         lng=float(shop_row["lng"]),
         distance_km=(
@@ -628,6 +642,7 @@ async def search_discovery(
     limit: int = Query(default=30, ge=1, le=30),
     offset: int = Query(default=0, ge=0),
     now_utc: datetime = Depends(get_utc_now),
+    settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_db),
 ) -> DiscoverySearchResponse:
     """Bilingual search across English, Urdu, and Roman Urdu aliases for shops & listings in coverage."""
@@ -794,7 +809,7 @@ async def search_discovery(
 
     return DiscoverySearchResponse(
         query=cleaned_q,
-        shops=[_row_to_shop_summary(dict(r)) for r in shop_rows],
+        shops=[_row_to_shop_summary(dict(r), settings=settings) for r in shop_rows],
         listings=build_paginated_response(
             items=listing_items,
             total=total_listings,

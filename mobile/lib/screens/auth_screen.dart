@@ -190,17 +190,17 @@ class _AuthScreenState extends State<AuthScreen> {
                           child: Image.asset(
                             kLogoAssetPath,
                             key: const Key('auth_logo_image'),
-                            width: 72,
-                            height: 72,
+                            width: 88,
+                            height: 88,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Container(
-                              width: 72,
-                              height: 72,
+                              width: 88,
+                              height: 88,
                               color: const Color(0xFFE8F5E9),
                               alignment: Alignment.center,
                               child: const Icon(
                                 Icons.eco_rounded,
-                                size: 38,
+                                size: 46,
                                 color: Color(0xFF1B5E20),
                               ),
                             ),
@@ -215,37 +215,22 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: cardBg,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(20),
                           border: Border.all(color: cardBorder),
                         ),
-                        child: Column(
-                          children: [
-                            Text(
-                              l10n.appTitle,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              l10n.appTagline,
-                              key: const Key('auth_tagline_text'),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
+                        child: Text(
+                          l10n.appTagline,
+                          key: const Key('auth_tagline_text'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                          textAlign: TextAlign.center,
                         ),
                       ),
                     ],

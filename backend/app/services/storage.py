@@ -16,6 +16,7 @@ logger = logging.getLogger("sabziwala.storage")
 
 VERIFICATION_DOCS_BUCKET = "verification-docs"
 DISPUTE_EVIDENCE_BUCKET = "dispute-evidence"
+SHOP_IMAGES_BUCKET = "shop-images"
 ALLOWED_DOWNLOAD_BUCKETS: frozenset[str] = frozenset(
     {VERIFICATION_DOCS_BUCKET, DISPUTE_EVIDENCE_BUCKET}
 )
@@ -209,6 +210,66 @@ async def create_signed_verification_upload_url(
         settings=settings,
         http_client=http_client,
     )
+
+
+def build_shop_image_path(user_id: uuid.UUID, mime_type: str) -> str:
+    """Build deterministic public bucket object path scoped to `shops/{user_id}/{uuid}.{ext}`."""
+    normalized_mime = mime_type.strip().lower()
+    ext = ALLOWED_VERIFICATION_MIME_TYPES[normalized_mime]
+    return f"shops/{user_id}/{uuid.uuid4()}.{ext}"
+
+
+def validate_owned_shop_image_path(user_id: uuid.UUID, storage_path: str) -> str:
+    """Ensure a submitted shop image storage_path is safe and strictly scoped to `shops/{user_id}/{filename}`."""
+    cleaned = storage_path.strip()
+    if not is_safe_storage_path(cleaned):
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "Invalid shop image storage_path.",
+            details={"storage_path": cleaned},
+        )
+    parts = cleaned.split("/")
+    if len(parts) != 3 or parts[0] != "shops" or parts[1] != str(user_id):
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "Shop image storage_path must belong to the authenticated seller.",
+            details={"storage_path": cleaned},
+        )
+    return cleaned
+
+
+async def create_signed_shop_image_upload_url(
+    *,
+    storage_path: str,
+    settings: Settings,
+    http_client: httpx.AsyncClient | None = None,
+) -> SignedUploadUrlResult:
+    """Request a 5-minute signed upload URL in the public shop-images bucket."""
+    return await _create_signed_upload_url(
+        bucket=SHOP_IMAGES_BUCKET,
+        storage_path=storage_path,
+        settings=settings,
+        http_client=http_client,
+    )
+
+
+def build_public_shop_image_url(
+    storage_path: str | None,
+    settings: Settings | None = None,
+) -> str | None:
+    """Build public Supabase Storage URL for a safe `shop-images` storage_path, or None."""
+    if storage_path is None:
+        return None
+    cleaned = storage_path.strip()
+    if not cleaned or not is_safe_storage_path(cleaned):
+        return None
+    cfg = settings if settings is not None else get_settings()
+    base_url = (cfg.SUPABASE_URL or "").strip().rstrip("/")
+    if not base_url:
+        return None
+    return f"{base_url}/storage/v1/object/public/{SHOP_IMAGES_BUCKET}/{cleaned}"
 
 
 def validate_dispute_evidence_meta(mime_type: str, file_size_bytes: int) -> str:

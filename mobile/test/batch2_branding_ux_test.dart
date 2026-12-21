@@ -1,16 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:sabzi_wala/app.dart';
+import 'package:sabzi_wala/core/api_client.dart';
 import 'package:sabzi_wala/l10n/app_localizations.dart';
 import 'package:sabzi_wala/l10n/app_localizations_en.dart';
 import 'package:sabzi_wala/l10n/app_localizations_ur.dart';
 import 'package:sabzi_wala/screens/seller_catalogue_screen.dart';
+import 'package:sabzi_wala/screens/seller_setup_screen.dart';
 import 'package:sabzi_wala/services/auth_service.dart';
 import 'package:sabzi_wala/state/seller_state.dart';
 import 'package:sabzi_wala/widgets/produce_image.dart';
@@ -97,6 +101,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('auth_logo_image')), findsOneWidget);
+        final logoImage = tester.widget<Image>(
+          find.byKey(const Key('auth_logo_image')),
+        );
+        expect(logoImage.width, 88);
+        expect(logoImage.height, 88);
+        expect(find.text('Sabzi Wala'), findsNothing);
         expect(find.text('Fresh Vegetables from Local Shops'), findsOneWidget);
 
         EditableText passwordEditable() {
@@ -450,6 +460,136 @@ void main() {
           find.byKey(const Key('brand_bg_crisp_image')),
         );
         expect((darkAuthBg.image as AssetImage).assetName, kBgDarkAssetPath);
+      },
+    );
+
+    testWidgets(
+      'SellerSetupScreen uploads shop photo via signed URL and removes it cleanly',
+      (tester) async {
+        String? savedImagePath;
+        String? uploadedUrl;
+        final mockHttp = MockClient((request) async {
+          if (request.url.path == '/api/v1/seller/profile' &&
+              request.method == 'GET') {
+            return _jsonResponse({
+              'seller_id': 'seller-1',
+              'user_id': 'user-1',
+              'city_id': 'city-1',
+              'area_id': 'area-1',
+              'shop_name_en': 'Green Mart',
+              'shop_name_ur': 'گرین مارٹ',
+              'verification_status': 'VERIFIED_ACTIVE',
+              'pickup_enabled': true,
+              'delivery_enabled': true,
+              'default_delivery_fee_pkr': '50.00',
+              'rating_count': 0,
+              'rating_sum': 0,
+              'shop_image_path': savedImagePath,
+              'shop_image_url': savedImagePath == null
+                  ? null
+                  : 'https://mock.supabase.local/storage/v1/object/public/shop-images/$savedImagePath',
+              'availability': {'is_manually_open': true},
+              'opening_hours': const [],
+              'service_areas': const [],
+              'created_at': '2026-12-17T00:00:00Z',
+              'updated_at': '2026-12-17T00:00:00Z',
+            });
+          }
+          if (request.url.path == '/api/v1/cities/city-1/areas') {
+            return _jsonResponse({'city_id': 'city-1', 'items': const []});
+          }
+          if (request.url.path == '/api/v1/seller/profile/image-upload-url' &&
+              request.method == 'POST') {
+            return _jsonResponse({
+              'bucket': 'shop-images',
+              'storage_path': 'shops/user-1/photo-1.jpg',
+              'upload_url':
+                  'https://mock.supabase.local/storage/v1/object/upload/sign/shop-images/shops/user-1/photo-1.jpg',
+              'token': 'tok',
+              'expires_in_seconds': 300,
+            });
+          }
+          if (request.url.path == '/api/v1/seller/profile' &&
+              request.method == 'PATCH') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            if (body.containsKey('shop_image_path')) {
+              savedImagePath = body['shop_image_path'] as String?;
+            }
+            return _jsonResponse({
+              'seller_id': 'seller-1',
+              'shop_name_en': 'Green Mart',
+              'shop_name_ur': 'گرین مارٹ',
+              'pickup_enabled': true,
+              'delivery_enabled': true,
+              'default_delivery_fee_pkr': '50.00',
+              'shop_image_path': savedImagePath,
+              'shop_image_url': savedImagePath == null
+                  ? null
+                  : 'https://mock.supabase.local/storage/v1/object/public/shop-images/$savedImagePath',
+              'updated_at': '2026-12-17T00:01:00Z',
+            });
+          }
+          return _jsonResponse({});
+        });
+
+        final apiClient = ApiClient(
+          baseUrl: 'https://api.sabziwala.test',
+          httpClient: mockHttp,
+          tokenProvider: () async => 'jwt-seller',
+          signedUrlUploader: (url, bytes, mimeType) async {
+            uploadedUrl = url;
+          },
+        );
+
+        final sellerState = SellerState(
+          apiClient: apiClient,
+          isAuthenticated: true,
+        );
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<SellerState>.value(
+            value: sellerState,
+            child: MaterialApp(
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('en'), Locale('ur')],
+              home: Scaffold(
+                body: SellerSetupScreen(
+                  shopImagePicker: (_) async => PickedShopImage(
+                    bytes: Uint8List.fromList([1, 2, 3, 4]),
+                    mimeType: 'image/jpeg',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('setup_shop_photo_card')), findsOneWidget);
+        expect(find.byKey(const Key('setup_shop_photo_remove_btn')), findsNothing);
+
+        // Tap Gallery button -> uploads & saves
+        await tester.tap(find.byKey(const Key('setup_shop_photo_gallery_btn')));
+        await tester.pumpAndSettle();
+
+        expect(uploadedUrl, contains('shops/user-1/photo-1.jpg'));
+        expect(savedImagePath, 'shops/user-1/photo-1.jpg');
+        expect(
+          find.byKey(const Key('setup_shop_photo_remove_btn')),
+          findsOneWidget,
+        );
+
+        // Tap Remove Photo -> PATCHes shop_image_path: null
+        await tester.tap(find.byKey(const Key('setup_shop_photo_remove_btn')));
+        await tester.pumpAndSettle();
+
+        expect(savedImagePath, isNull);
+        expect(find.byKey(const Key('setup_shop_photo_remove_btn')), findsNothing);
       },
     );
   });

@@ -63,6 +63,7 @@ class DiscoveryShopSummary(BaseModel):
     shop_name_en: str
     shop_name_ur: str
     shop_address: str | None
+    shop_image_url: str | None = None
     lat: float
     lng: float
     distance_km: float
@@ -103,6 +104,7 @@ class DiscoveryShopDetail(BaseModel):
     shop_name_en: str
     shop_name_ur: str
     shop_address: str | None
+    shop_image_url: str | None = None
     lat: float
     lng: float
     distance_km: float | None = None
