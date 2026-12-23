@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/auth_me.dart';
 import '../models/dispute.dart';
 import '../models/json_helpers.dart';
 import '../models/seller.dart';
@@ -546,6 +547,8 @@ class _SellerOrderDetailScreenState extends State<SellerOrderDetailScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text('Customer: ${order.customerName ?? order.customerId}'),
+                            const SizedBox(height: 4),
+                            _BuyerTrustBadge(trust: order.buyerTrust),
                             if (order.contactPhone != null)
                               Text('Phone: ${order.contactPhone}'),
                             if (order.pickupCode != null)
@@ -891,5 +894,69 @@ class _SellerOrderDetailScreenState extends State<SellerOrderDetailScreen> {
     }
 
     return const SizedBox.shrink();
+  }
+}
+
+class _BuyerTrustBadge extends StatelessWidget {
+  const _BuyerTrustBadge({required this.trust});
+
+  final CodTrustSummary trust;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final Color bg;
+    final Color fg;
+    final IconData icon;
+    final String label;
+
+    switch (trust.tier) {
+      case 'TRUSTED':
+        bg = Colors.green.shade100;
+        fg = Colors.green.shade900;
+        icon = Icons.verified_user_outlined;
+        label = l10n.buyerTrustTrusted(trust.completedOrders);
+      case 'WATCHLIST':
+        bg = Colors.orange.shade100;
+        fg = Colors.orange.shade900;
+        icon = Icons.warning_amber_rounded;
+        label = l10n.buyerTrustWatchlist(trust.verifiedRefusals30d);
+      case 'PICKUP_ONLY':
+        bg = Colors.red.shade100;
+        fg = Colors.red.shade900;
+        icon = Icons.storefront_outlined;
+        label = l10n.buyerTrustPickupOnly;
+      case 'NEW':
+      default:
+        bg = Colors.blue.shade100;
+        fg = Colors.blue.shade900;
+        icon = Icons.phone_in_talk_outlined;
+        label = l10n.buyerTrustNew;
+    }
+
+    return Container(
+      key: const Key('buyer_trust_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: fg),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

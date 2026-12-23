@@ -399,5 +399,45 @@
   "themeSectionTitle": "Appearance",
   "themeSystemOption": "System",
   "themeLightOption": "Light",
-  "themeDarkOption": "Dark"
+  "themeDarkOption": "Dark",
+  "codPickupOnlyTitle": "Pickup Only Account",
+  "codPickupOnlyBody": "Delivery is temporarily disabled due to {count} recent refused deliveries. Switch to Pickup to place this order.",
+  "@codPickupOnlyBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "switchToPickupButton": "Switch to Pickup",
+  "codCapExceededTitle": "COD Limit Exceeded",
+  "codCapExceededBody": "Your current COD limit is {maxCod}, while this order total is {total}. Please reduce items or split your order.",
+  "@codCapExceededBody": {
+    "placeholders": {
+      "maxCod": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "buyerTrustTrusted": "Trusted Buyer • {orders} orders",
+  "@buyerTrustTrusted": {
+    "placeholders": {
+      "orders": {
+        "type": "int"
+      }
+    }
+  },
+  "buyerTrustNew": "New Buyer — call to confirm",
+  "buyerTrustWatchlist": "{strikes} recent refusal(s)",
+  "@buyerTrustWatchlist": {
+    "placeholders": {
+      "strikes": {
+        "type": "int"
+      }
+    }
+  },
+  "buyerTrustPickupOnly": "Pickup-Only Buyer"
 }

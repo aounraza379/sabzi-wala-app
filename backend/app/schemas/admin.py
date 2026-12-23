@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.auth import CodTrustSummary
+
 _TWO_DP = Decimal("0.01")
 _THREE_DP = Decimal("0.001")
 _MAX_MONEY_PKR = Decimal("99999999.99")
@@ -363,6 +365,7 @@ class PendingFailedHandoverItem(BaseModel):
     failed_handover_image_path: str | None = None
     failed_handover_image_signed_url: str | None = None
     failed_handover_admin_status: str
+    customer_trust: CodTrustSummary
     created_at: datetime
 
 
@@ -382,6 +385,9 @@ class FailedHandoverVerifyResponse(BaseModel):
     failed_handover_admin_status: str
     rolling_30d_verified_count: int
     failed_handover_review_needed: bool
+    auto_restricted: bool = False
+    restriction_until: datetime | None = None
+    moderation_action_id: uuid.UUID | None = None
     verified_by: uuid.UUID
     verified_at: datetime
     audit_log_id: uuid.UUID
@@ -694,6 +700,13 @@ class PlatformSettingsResponse(BaseModel):
     reliability_smoothing_m: int
     default_commission_rate_bps: int
     default_platform_fee_pkr: Decimal
+    cod_new_user_cap_pkr: Decimal
+    cod_trusted_cap_pkr: Decimal
+    cod_watchlist_cap_pkr: Decimal
+    cod_trusted_min_orders: int
+    cod_pickup_only_strikes: int
+    cod_auto_restrict_strikes: int
+    cod_auto_restrict_days: int
     updated_by: uuid.UUID | None = None
     updated_at: datetime
 
@@ -711,6 +724,13 @@ class PlatformSettingsUpdateRequest(BaseModel):
     reliability_smoothing_m: int | None = Field(default=None, ge=0, le=_INT4_MAX)
     default_commission_rate_bps: int | None = Field(default=None, ge=0, le=10000)
     default_platform_fee_pkr: Decimal | None = Field(default=None, ge=Decimal("0"), le=_MAX_MONEY_PKR, allow_inf_nan=False)
+    cod_new_user_cap_pkr: Decimal | None = Field(default=None, gt=Decimal("0"), le=_MAX_MONEY_PKR, allow_inf_nan=False)
+    cod_trusted_cap_pkr: Decimal | None = Field(default=None, gt=Decimal("0"), le=_MAX_MONEY_PKR, allow_inf_nan=False)
+    cod_watchlist_cap_pkr: Decimal | None = Field(default=None, gt=Decimal("0"), le=_MAX_MONEY_PKR, allow_inf_nan=False)
+    cod_trusted_min_orders: int | None = Field(default=None, ge=1, le=_INT4_MAX)
+    cod_pickup_only_strikes: int | None = Field(default=None, ge=1, le=_INT4_MAX)
+    cod_auto_restrict_strikes: int | None = Field(default=None, ge=1, le=_INT4_MAX)
+    cod_auto_restrict_days: int | None = Field(default=None, ge=1, le=14)
     reason: str | None = Field(default=None, max_length=2000)
 
     @field_validator("reason")
@@ -718,7 +738,16 @@ class PlatformSettingsUpdateRequest(BaseModel):
     def _clean_reason(cls, v: str | None) -> str | None:
         return _clean_optional_text(v)
 
-    @field_validator("gps_snap_threshold_km", "pickup_default_radius_km", "pickup_city_cap_km", "rating_prior", "default_platform_fee_pkr")
+    @field_validator(
+        "gps_snap_threshold_km",
+        "pickup_default_radius_km",
+        "pickup_city_cap_km",
+        "rating_prior",
+        "default_platform_fee_pkr",
+        "cod_new_user_cap_pkr",
+        "cod_trusted_cap_pkr",
+        "cod_watchlist_cap_pkr",
+    )
     @classmethod
     def _q2(cls, v: Decimal | None) -> Decimal | None:
         if v is None:
@@ -739,6 +768,12 @@ class PlatformSettingsUpdateRequest(BaseModel):
         mutable_fields = self.model_fields_set - {"reason"}
         if not mutable_fields:
             raise ValueError("At least one platform setting field must be provided for update.")
+        if (
+            self.cod_pickup_only_strikes is not None
+            and self.cod_auto_restrict_strikes is not None
+            and self.cod_auto_restrict_strikes < self.cod_pickup_only_strikes
+        ):
+            raise ValueError("cod_auto_restrict_strikes must be greater than or equal to cod_pickup_only_strikes.")
         return self
 
 

@@ -796,7 +796,7 @@ async def test_failed_handovers_op09_and_moderation_lifecycle(
         assert len(matched) == 1
         assert matched[0]["failed_handover_image_signed_url"].startswith("https://storage.test/signed/dispute-evidence/")
 
-        # 11. Verify 3rd failed handover -> flags failed_handover_review_needed = TRUE, NEVER auto-bans
+        # 11. Verify 3rd failed handover -> flags failed_handover_review_needed = TRUE, auto-restricts (M2), NEVER auto-bans
         r_ver = await client.post(
             f"/api/v1/admin/failed-handovers/{pending_fh}/verify",
             headers=op_hdrs,
@@ -806,6 +806,7 @@ async def test_failed_handovers_op09_and_moderation_lifecycle(
         ver = r_ver.json()
         assert ver["rolling_30d_verified_count"] == 3
         assert ver["failed_handover_review_needed"] is True
+        assert ver["auto_restricted"] is True
 
         prof = (
             await db_rollback_session.execute(
@@ -815,7 +816,7 @@ async def test_failed_handovers_op09_and_moderation_lifecycle(
         ).mappings().one()
         assert prof["failed_handover_review_needed"] is True
         assert prof["is_banned"] is False
-        assert prof["is_restricted"] is False
+        assert prof["is_restricted"] is True
 
         # 12a. Operational admin applies TEMP_CUSTOMER_RESTRICTION (7d) from OP09 -> clears flag & logs security event
         r_res = await client.post(

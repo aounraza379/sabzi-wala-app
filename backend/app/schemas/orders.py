@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.auth import CodTrustSummary
 from app.services.storage import is_safe_storage_path
 
 FulfilmentType = Literal["DELIVERY", "PICKUP"]
@@ -513,6 +514,7 @@ class SellerOrderDetailResponse(BaseModel):
     order_number: str
     customer_id: uuid.UUID
     customer_name: str | None = None
+    buyer_trust: CodTrustSummary
     seller_id: uuid.UUID
     city_id: uuid.UUID
     order_status: str

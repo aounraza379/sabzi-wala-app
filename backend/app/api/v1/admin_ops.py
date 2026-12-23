@@ -394,9 +394,12 @@ async def get_pending_failed_handovers(
     current_user: CurrentUser = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
     download_url_signer: DownloadUrlSigner = Depends(get_download_url_signer),
+    now_utc: datetime = Depends(get_utc_now),
 ) -> PaginatedResponse[PendingFailedHandoverItem]:
     """List `FAILED_HANDOVER` orders pending admin review with post-commit signed evidence URL."""
-    total, rows = await fetch_pending_failed_handovers_raw(session, limit=limit, offset=offset)
+    total, rows = await fetch_pending_failed_handovers_raw(
+        session, limit=limit, offset=offset, now_utc=now_utc
+    )
     await session.commit()
 
     items: list[PendingFailedHandoverItem] = []
@@ -421,6 +424,7 @@ async def get_pending_failed_handovers(
                 failed_handover_image_path=row["failed_handover_image_path"],
                 failed_handover_image_signed_url=signed,
                 failed_handover_admin_status=row["failed_handover_admin_status"],
+                customer_trust=row["customer_trust"],
                 created_at=row["created_at"],
             )
         )

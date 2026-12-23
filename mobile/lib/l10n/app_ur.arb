@@ -326,5 +326,14 @@
   "themeSectionTitle": "تھیم",
   "themeSystemOption": "سسٹم",
   "themeLightOption": "لائٹ",
-  "themeDarkOption": "ڈارک"
+  "themeDarkOption": "ڈارک",
+  "codPickupOnlyTitle": "صرف پک اپ اکاؤنٹ",
+  "codPickupOnlyBody": "حالیہ {count} مسترد شدہ ڈیلیوریز کی وجہ سے ڈیلیوری عارضی طور پر بند ہے۔ یہ آرڈر دینے کے لیے پک اپ پر سوئچ کریں۔",
+  "switchToPickupButton": "پک اپ پر سوئچ کریں",
+  "codCapExceededTitle": "کیش آن ڈلیوری حد سے تجاوز",
+  "codCapExceededBody": "آپ کی موجودہ COD حد {maxCod} ہے جبکہ اس آرڈر کا کل {total} ہے۔ براہ کرم آئٹمز کم کریں۔",
+  "buyerTrustTrusted": "قابل اعتماد خریدار • {orders} آرڈرز",
+  "buyerTrustNew": "نیا خریدار — تصدیق کے لیے کال کریں",
+  "buyerTrustWatchlist": "{strikes} حالیہ انکار",
+  "buyerTrustPickupOnly": "صرف پک اپ خریدار"
 }

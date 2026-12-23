@@ -28,6 +28,7 @@ from app.schemas.orders import (
     SellerOrderTab,
     StockMovementSummaryEntry,
 )
+from app.services.cod_trust import compute_customer_cod_trust
 
 _TWO_DP = Decimal("0.01")
 _THREE_DP = Decimal("0.001")
@@ -793,12 +794,14 @@ async def get_seller_order_detail(
     status_history = await _load_status_history(session, order_id)
     active_proposals = await _load_active_proposals(session, order_id)
     cod_discrepancy = await _load_cod_discrepancy(session, order_id)
+    buyer_trust = await compute_customer_cod_trust(session, row["customer_id"], now=now_utc)
 
     return SellerOrderDetailResponse(
         id=row["id"],
         order_number=row["order_number"],
         customer_id=row["customer_id"],
         customer_name=row["customer_name"],
+        buyer_trust=buyer_trust.to_schema(),
         seller_id=row["seller_id"],
         city_id=row["city_id"],
         order_status=row["order_status"],

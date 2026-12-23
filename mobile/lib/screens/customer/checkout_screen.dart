@@ -478,8 +478,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final customerState = context.watch<CustomerState>();
+    final codTrust =
+        context.watch<AppState>().authMe?.codTrust ?? const CodTrustSummary();
     final cart = customerState.serverCart;
     final fulfilment = cart?.fulfilmentType ?? customerState.fulfilmentType;
+    final isPickupOnlyDeliveryBlocked =
+        codTrust.tier == 'PICKUP_ONLY' && fulfilment == 'DELIVERY';
+    final isCodCapExceeded =
+        cart != null && cart.estimatedTotalPkr > codTrust.maxCodPkr;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.checkoutTitle)),
@@ -490,6 +496,118 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (isPickupOnlyDeliveryBlocked) ...[
+              Card(
+                key: const Key('cod_pickup_only_banner'),
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.storefront_outlined,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onErrorContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.codPickupOnlyTitle,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onErrorContainer,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.codPickupOnlyBody(codTrust.verifiedRefusals30d),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onErrorContainer,
+                            ),
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton.tonalIcon(
+                        key: const Key('switch_to_pickup_button'),
+                        onPressed: () => customerState.switchCheckoutToPickup(),
+                        icon: const Icon(Icons.swap_horiz),
+                        label: Text(l10n.switchToPickupButton),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (isCodCapExceeded) ...[
+              Card(
+                key: const Key('cod_cap_exceeded_banner'),
+                color: Theme.of(context).colorScheme.tertiaryContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onTertiaryContainer,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.codCapExceededTitle,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onTertiaryContainer,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              l10n.codCapExceededBody(
+                                formatPkr(codTrust.maxCodPkr),
+                                formatPkr(cart.estimatedTotalPkr),
+                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onTertiaryContainer,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (fulfilment == 'DELIVERY') ...[
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -636,7 +754,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
             FilledButton(
               key: const Key('place_order_button'),
-              onPressed: customerState.isSubmittingOrder ? null : _submitOrder,
+              onPressed: (customerState.isSubmittingOrder ||
+                      isPickupOnlyDeliveryBlocked)
+                  ? null
+                  : _submitOrder,
               child: customerState.isSubmittingOrder
                   ? const SizedBox(
                       height: 18,

@@ -23,6 +23,13 @@ function toFormState(s: PlatformSettings): Required<PlatformSettingsFormInput> {
     reliability_smoothing_m: String(s.reliability_smoothing_m),
     default_commission_rate_bps: String(s.default_commission_rate_bps),
     default_platform_fee_pkr: String(s.default_platform_fee_pkr),
+    cod_new_user_cap_pkr: String(s.cod_new_user_cap_pkr ?? "2000.00"),
+    cod_trusted_cap_pkr: String(s.cod_trusted_cap_pkr ?? "10000.00"),
+    cod_watchlist_cap_pkr: String(s.cod_watchlist_cap_pkr ?? "1500.00"),
+    cod_trusted_min_orders: String(s.cod_trusted_min_orders ?? 2),
+    cod_pickup_only_strikes: String(s.cod_pickup_only_strikes ?? 2),
+    cod_auto_restrict_strikes: String(s.cod_auto_restrict_strikes ?? 3),
+    cod_auto_restrict_days: String(s.cod_auto_restrict_days ?? 7),
     reason: "",
   };
 }
@@ -70,6 +77,18 @@ export function PlatformSettingsPage() {
     Number.isFinite(wDist) && Number.isFinite(wRat) && Number.isFinite(wRel);
   const weightSum = weightSumFinite ? wDist + wRat + wRel : NaN;
   const weightSumValid = weightSumFinite && Math.abs(weightSum - 1.0) <= 0.001;
+
+  const pickupStrikesNum = Number(form?.cod_pickup_only_strikes ?? 2);
+  const autoRestrictStrikesNum = Number(form?.cod_auto_restrict_strikes ?? 3);
+  const autoRestrictDaysNum = Number(form?.cod_auto_restrict_days ?? 7);
+  const codRulesValid =
+    Number.isInteger(pickupStrikesNum) &&
+    pickupStrikesNum >= 1 &&
+    Number.isInteger(autoRestrictStrikesNum) &&
+    autoRestrictStrikesNum >= pickupStrikesNum &&
+    Number.isInteger(autoRestrictDaysNum) &&
+    autoRestrictDaysNum >= 1 &&
+    autoRestrictDaysNum <= 14;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -271,6 +290,95 @@ export function PlatformSettingsPage() {
                   className="form-input"
                   value={form.default_platform_fee_pkr}
                   onChange={(e) => setField("default_platform_fee_pkr", e.target.value)}
+                />
+              </div>
+            </div>
+
+            <h2>Smart COD Trust &amp; Strike Rules</h2>
+            {!codRulesValid && (
+              <div className="alert alert-warning" role="status">
+                Auto-restrict strikes must be &ge; pickup-only strikes (both &ge; 1), and
+                auto-restrict duration must be between 1 and 14 days.
+              </div>
+            )}
+            <div className="split-grid">
+              <div className="form-group">
+                <label className="form-label" htmlFor="ps-cod-new-cap">
+                  New buyer COD cap (PKR)
+                </label>
+                <input
+                  id="ps-cod-new-cap"
+                  className="form-input"
+                  value={form.cod_new_user_cap_pkr}
+                  onChange={(e) => setField("cod_new_user_cap_pkr", e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="ps-cod-trusted-cap">
+                  Trusted buyer COD cap (PKR)
+                </label>
+                <input
+                  id="ps-cod-trusted-cap"
+                  className="form-input"
+                  value={form.cod_trusted_cap_pkr}
+                  onChange={(e) => setField("cod_trusted_cap_pkr", e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="ps-cod-watchlist-cap">
+                  Watchlist / Pickup-Only COD cap (PKR)
+                </label>
+                <input
+                  id="ps-cod-watchlist-cap"
+                  className="form-input"
+                  value={form.cod_watchlist_cap_pkr}
+                  onChange={(e) => setField("cod_watchlist_cap_pkr", e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="split-grid">
+              <div className="form-group">
+                <label className="form-label" htmlFor="ps-cod-trusted-min">
+                  Trusted buyer min completed orders
+                </label>
+                <input
+                  id="ps-cod-trusted-min"
+                  className="form-input"
+                  value={form.cod_trusted_min_orders}
+                  onChange={(e) => setField("cod_trusted_min_orders", e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="ps-cod-pickup-strikes">
+                  Pickup-only strike threshold (30d)
+                </label>
+                <input
+                  id="ps-cod-pickup-strikes"
+                  className="form-input"
+                  value={form.cod_pickup_only_strikes}
+                  onChange={(e) => setField("cod_pickup_only_strikes", e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="ps-cod-restrict-strikes">
+                  Auto-restrict strike threshold (30d)
+                </label>
+                <input
+                  id="ps-cod-restrict-strikes"
+                  className="form-input"
+                  value={form.cod_auto_restrict_strikes}
+                  onChange={(e) => setField("cod_auto_restrict_strikes", e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="ps-cod-restrict-days">
+                  Auto-restrict duration (1–14 days)
+                </label>
+                <input
+                  id="ps-cod-restrict-days"
+                  className="form-input"
+                  value={form.cod_auto_restrict_days}
+                  onChange={(e) => setField("cod_auto_restrict_days", e.target.value)}
                 />
               </div>
             </div>

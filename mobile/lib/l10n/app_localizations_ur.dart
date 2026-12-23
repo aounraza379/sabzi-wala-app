@@ -1048,4 +1048,39 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get themeDarkOption => 'ڈارک';
+
+  @override
+  String get codPickupOnlyTitle => 'صرف پک اپ اکاؤنٹ';
+
+  @override
+  String codPickupOnlyBody(int count) {
+    return 'حالیہ $count مسترد شدہ ڈیلیوریز کی وجہ سے ڈیلیوری عارضی طور پر بند ہے۔ یہ آرڈر دینے کے لیے پک اپ پر سوئچ کریں۔';
+  }
+
+  @override
+  String get switchToPickupButton => 'پک اپ پر سوئچ کریں';
+
+  @override
+  String get codCapExceededTitle => 'کیش آن ڈلیوری حد سے تجاوز';
+
+  @override
+  String codCapExceededBody(String maxCod, String total) {
+    return 'آپ کی موجودہ COD حد $maxCod ہے جبکہ اس آرڈر کا کل $total ہے۔ براہ کرم آئٹمز کم کریں۔';
+  }
+
+  @override
+  String buyerTrustTrusted(int orders) {
+    return 'قابل اعتماد خریدار • $orders آرڈرز';
+  }
+
+  @override
+  String get buyerTrustNew => 'نیا خریدار — تصدیق کے لیے کال کریں';
+
+  @override
+  String buyerTrustWatchlist(int strikes) {
+    return '$strikes حالیہ انکار';
+  }
+
+  @override
+  String get buyerTrustPickupOnly => 'صرف پک اپ خریدار';
 }

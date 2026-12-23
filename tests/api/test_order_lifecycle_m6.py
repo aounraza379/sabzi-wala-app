@@ -1747,6 +1747,11 @@ async def test_op05_amount_overflow_and_sub_3dp_validation(
     l_sub_huge = await _seed_listing(db_rollback_session, seller_id=seller_id, seller_category_id=cat_id, title_en="Sub Huge", price_pkr=Decimal("500000.00"), stock_qty=Decimal("500.000"))
     l_sub_edge = await _seed_listing(db_rollback_session, seller_id=seller_id, seller_category_id=cat_id, title_en="Sub Edge", price_pkr=Decimal("999999.90"), stock_qty=Decimal("200.000"))
 
+    # Raise COD cap inside this rolled-back session so the 50M PKR NUMERIC(10,2) overflow test reaches OP-05
+    await db_rollback_session.execute(
+        text("UPDATE public.platform_settings SET cod_new_user_cap_pkr = 99999999.99")
+    )
+
     app = _build_app(db_rollback_session, local_es256_keys)
     cust_tok = local_es256_keys.mint_token(sub=str(customer_id))
     seller_tok = local_es256_keys.mint_token(sub=str(seller_uid))

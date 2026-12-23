@@ -2059,6 +2059,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dark'**
   String get themeDarkOption;
+
+  /// No description provided for @codPickupOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup Only Account'**
+  String get codPickupOnlyTitle;
+
+  /// No description provided for @codPickupOnlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery is temporarily disabled due to {count} recent refused deliveries. Switch to Pickup to place this order.'**
+  String codPickupOnlyBody(int count);
+
+  /// No description provided for @switchToPickupButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to Pickup'**
+  String get switchToPickupButton;
+
+  /// No description provided for @codCapExceededTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'COD Limit Exceeded'**
+  String get codCapExceededTitle;
+
+  /// No description provided for @codCapExceededBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current COD limit is {maxCod}, while this order total is {total}. Please reduce items or split your order.'**
+  String codCapExceededBody(String maxCod, String total);
+
+  /// No description provided for @buyerTrustTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted Buyer • {orders} orders'**
+  String buyerTrustTrusted(int orders);
+
+  /// No description provided for @buyerTrustNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Buyer — call to confirm'**
+  String get buyerTrustNew;
+
+  /// No description provided for @buyerTrustWatchlist.
+  ///
+  /// In en, this message translates to:
+  /// **'{strikes} recent refusal(s)'**
+  String buyerTrustWatchlist(int strikes);
+
+  /// No description provided for @buyerTrustPickupOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup-Only Buyer'**
+  String get buyerTrustPickupOnly;
 }
 
 class _AppLocalizationsDelegate

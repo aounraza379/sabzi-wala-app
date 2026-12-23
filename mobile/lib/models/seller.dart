@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'auth_me.dart';
 import 'json_helpers.dart';
 import 'order.dart';
 
@@ -697,6 +698,7 @@ class SellerOrderDetail {
     required this.orderNumber,
     required this.customerId,
     this.customerName,
+    this.buyerTrust = const CodTrustSummary(),
     required this.sellerId,
     required this.cityId,
     required this.orderStatus,
@@ -758,6 +760,7 @@ class SellerOrderDetail {
   final String orderNumber;
   final String customerId;
   final String? customerName;
+  final CodTrustSummary buyerTrust;
   final String sellerId;
   final String cityId;
   final String orderStatus;
@@ -830,6 +833,9 @@ class SellerOrderDetail {
       orderNumber: (json['order_number'] as String?) ?? '',
       customerId: (json['customer_id'] as String?) ?? '',
       customerName: json['customer_name'] as String?,
+      buyerTrust: CodTrustSummary.fromJson(
+        json['buyer_trust'] as Map<String, dynamic>?,
+      ),
       sellerId: (json['seller_id'] as String?) ?? '',
       cityId: (json['city_id'] as String?) ?? '',
       orderStatus: (json['order_status'] as String?) ?? '',

@@ -1045,4 +1045,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeDarkOption => 'Dark';
+
+  @override
+  String get codPickupOnlyTitle => 'Pickup Only Account';
+
+  @override
+  String codPickupOnlyBody(int count) {
+    return 'Delivery is temporarily disabled due to $count recent refused deliveries. Switch to Pickup to place this order.';
+  }
+
+  @override
+  String get switchToPickupButton => 'Switch to Pickup';
+
+  @override
+  String get codCapExceededTitle => 'COD Limit Exceeded';
+
+  @override
+  String codCapExceededBody(String maxCod, String total) {
+    return 'Your current COD limit is $maxCod, while this order total is $total. Please reduce items or split your order.';
+  }
+
+  @override
+  String buyerTrustTrusted(int orders) {
+    return 'Trusted Buyer • $orders orders';
+  }
+
+  @override
+  String get buyerTrustNew => 'New Buyer — call to confirm';
+
+  @override
+  String buyerTrustWatchlist(int strikes) {
+    return '$strikes recent refusal(s)';
+  }
+
+  @override
+  String get buyerTrustPickupOnly => 'Pickup-Only Buyer';
 }

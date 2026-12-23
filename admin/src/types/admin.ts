@@ -361,6 +361,15 @@ export interface CodDiscrepancyResolveResult {
 
 // ---- M14: Failed handovers (OP-09) ------------------------------------------
 
+export type CodTrustTier = "NEW" | "TRUSTED" | "WATCHLIST" | "PICKUP_ONLY";
+
+export interface CodTrustSummary {
+  tier: CodTrustTier;
+  completed_orders: number;
+  verified_refusals_30d: number;
+  max_cod_pkr: string;
+}
+
 export interface PendingFailedHandoverItem {
   order_id: string;
   order_number: string;
@@ -374,6 +383,7 @@ export interface PendingFailedHandoverItem {
   failed_handover_image_path?: string | null;
   failed_handover_image_signed_url: string | null;
   failed_handover_admin_status: string;
+  customer_trust?: CodTrustSummary;
   created_at: string;
 }
 
@@ -395,6 +405,9 @@ export interface FailedHandoverVerifyResult {
   failed_handover_admin_status: string;
   rolling_30d_verified_count: number;
   failed_handover_review_needed: boolean;
+  auto_restricted?: boolean;
+  restriction_until?: string | null;
+  moderation_action_id?: string | null;
   verified_by: string;
   verified_at: string;
   audit_log_id: string;
@@ -524,6 +537,13 @@ export interface PlatformSettings {
   reliability_smoothing_m: number;
   default_commission_rate_bps: number;
   default_platform_fee_pkr: string;
+  cod_new_user_cap_pkr?: string;
+  cod_trusted_cap_pkr?: string;
+  cod_watchlist_cap_pkr?: string;
+  cod_trusted_min_orders?: number;
+  cod_pickup_only_strikes?: number;
+  cod_auto_restrict_strikes?: number;
+  cod_auto_restrict_days?: number;
   updated_by: string | null;
   updated_at: string;
 }
@@ -541,6 +561,13 @@ export interface PlatformSettingsUpdateBody {
   reliability_smoothing_m?: number;
   default_commission_rate_bps?: number;
   default_platform_fee_pkr?: string;
+  cod_new_user_cap_pkr?: string;
+  cod_trusted_cap_pkr?: string;
+  cod_watchlist_cap_pkr?: string;
+  cod_trusted_min_orders?: number;
+  cod_pickup_only_strikes?: number;
+  cod_auto_restrict_strikes?: number;
+  cod_auto_restrict_days?: number;
   reason?: string;
 }
 

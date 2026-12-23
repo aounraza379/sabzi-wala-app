@@ -38,6 +38,39 @@ enum SellerStatus {
   }
 }
 
+/// Smart COD trust summary returned by `GET /api/v1/auth/me` and seller order detail.
+class CodTrustSummary {
+  const CodTrustSummary({
+    this.tier = 'NEW',
+    this.completedOrders = 0,
+    this.verifiedRefusals30d = 0,
+    this.maxCodPkr = 2000.0,
+  });
+
+  final String tier;
+  final int completedOrders;
+  final int verifiedRefusals30d;
+  final double maxCodPkr;
+
+  factory CodTrustSummary.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const CodTrustSummary();
+    final rawMax = json['max_cod_pkr'];
+    double parsedMax = 2000.0;
+    if (rawMax is num) {
+      parsedMax = rawMax.toDouble();
+    } else if (rawMax is String) {
+      parsedMax = double.tryParse(rawMax) ?? 2000.0;
+    }
+    return CodTrustSummary(
+      tier: (json['tier'] as String?) ?? 'NEW',
+      completedOrders: (json['completed_orders'] as num?)?.toInt() ?? 0,
+      verifiedRefusals30d:
+          (json['verified_refusals_30d'] as num?)?.toInt() ?? 0,
+      maxCodPkr: parsedMax,
+    );
+  }
+}
+
 /// Response model for `GET /api/v1/auth/me` (`docs/06_API_SPECIFICATIONS.md` §3.1).
 class AuthMe {
   const AuthMe({
@@ -52,6 +85,7 @@ class AuthMe {
     required this.isRestricted,
     required this.restrictionUntil,
     required this.isBanned,
+    this.codTrust = const CodTrustSummary(),
   });
 
   final String userId;
@@ -65,6 +99,7 @@ class AuthMe {
   final bool isRestricted;
   final DateTime? restrictionUntil;
   final bool isBanned;
+  final CodTrustSummary codTrust;
 
   bool get hasCustomerOrSellerRole =>
       roles.contains('customer') || roles.contains('seller');
@@ -99,6 +134,9 @@ class AuthMe {
       isRestricted: (json['is_restricted'] as bool?) ?? false,
       restrictionUntil: parsedRestrictionUntil,
       isBanned: (json['is_banned'] as bool?) ?? false,
+      codTrust: CodTrustSummary.fromJson(
+        json['cod_trust'] as Map<String, dynamic>?,
+      ),
     );
   }
 }

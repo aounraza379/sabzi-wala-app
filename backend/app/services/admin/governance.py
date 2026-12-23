@@ -321,6 +321,13 @@ def _row_to_platform_settings(row: dict[str, Any]) -> PlatformSettingsResponse:
         reliability_smoothing_m=int(row["reliability_smoothing_m"]),
         default_commission_rate_bps=int(row["default_commission_rate_bps"]),
         default_platform_fee_pkr=_q2(row["default_platform_fee_pkr"]),
+        cod_new_user_cap_pkr=_q2(row["cod_new_user_cap_pkr"]),
+        cod_trusted_cap_pkr=_q2(row["cod_trusted_cap_pkr"]),
+        cod_watchlist_cap_pkr=_q2(row["cod_watchlist_cap_pkr"]),
+        cod_trusted_min_orders=int(row["cod_trusted_min_orders"]),
+        cod_pickup_only_strikes=int(row["cod_pickup_only_strikes"]),
+        cod_auto_restrict_strikes=int(row["cod_auto_restrict_strikes"]),
+        cod_auto_restrict_days=int(row["cod_auto_restrict_days"]),
         updated_by=row["updated_by"],
         updated_at=row["updated_at"],
     )
@@ -383,6 +390,28 @@ async def update_platform_settings(
             },
         )
 
+    new_pickup_only_strikes = (
+        payload.cod_pickup_only_strikes
+        if payload.cod_pickup_only_strikes is not None
+        else int(current["cod_pickup_only_strikes"])
+    )
+    new_auto_restrict_strikes = (
+        payload.cod_auto_restrict_strikes
+        if payload.cod_auto_restrict_strikes is not None
+        else int(current["cod_auto_restrict_strikes"])
+    )
+    if new_auto_restrict_strikes < new_pickup_only_strikes:
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "cod_auto_restrict_strikes must be greater than or equal to cod_pickup_only_strikes.",
+            details={
+                "reason": "INVALID_COD_STRIKE_THRESHOLDS",
+                "cod_pickup_only_strikes": new_pickup_only_strikes,
+                "cod_auto_restrict_strikes": new_auto_restrict_strikes,
+            },
+        )
+
     new_vals = {
         "gps_snap_threshold_km": payload.gps_snap_threshold_km if payload.gps_snap_threshold_km is not None else _q2(current["gps_snap_threshold_km"]),
         "pickup_default_radius_km": payload.pickup_default_radius_km if payload.pickup_default_radius_km is not None else _q2(current["pickup_default_radius_km"]),
@@ -396,6 +425,13 @@ async def update_platform_settings(
         "reliability_smoothing_m": payload.reliability_smoothing_m if payload.reliability_smoothing_m is not None else int(current["reliability_smoothing_m"]),
         "default_commission_rate_bps": payload.default_commission_rate_bps if payload.default_commission_rate_bps is not None else int(current["default_commission_rate_bps"]),
         "default_platform_fee_pkr": payload.default_platform_fee_pkr if payload.default_platform_fee_pkr is not None else _q2(current["default_platform_fee_pkr"]),
+        "cod_new_user_cap_pkr": payload.cod_new_user_cap_pkr if payload.cod_new_user_cap_pkr is not None else _q2(current["cod_new_user_cap_pkr"]),
+        "cod_trusted_cap_pkr": payload.cod_trusted_cap_pkr if payload.cod_trusted_cap_pkr is not None else _q2(current["cod_trusted_cap_pkr"]),
+        "cod_watchlist_cap_pkr": payload.cod_watchlist_cap_pkr if payload.cod_watchlist_cap_pkr is not None else _q2(current["cod_watchlist_cap_pkr"]),
+        "cod_trusted_min_orders": payload.cod_trusted_min_orders if payload.cod_trusted_min_orders is not None else int(current["cod_trusted_min_orders"]),
+        "cod_pickup_only_strikes": new_pickup_only_strikes,
+        "cod_auto_restrict_strikes": new_auto_restrict_strikes,
+        "cod_auto_restrict_days": payload.cod_auto_restrict_days if payload.cod_auto_restrict_days is not None else int(current["cod_auto_restrict_days"]),
         "updated_by": super_admin.id,
         "updated_at": ts,
     }
@@ -417,6 +453,13 @@ async def update_platform_settings(
                     reliability_smoothing_m = :reliability_smoothing_m,
                     default_commission_rate_bps = :default_commission_rate_bps,
                     default_platform_fee_pkr = :default_platform_fee_pkr,
+                    cod_new_user_cap_pkr = :cod_new_user_cap_pkr,
+                    cod_trusted_cap_pkr = :cod_trusted_cap_pkr,
+                    cod_watchlist_cap_pkr = :cod_watchlist_cap_pkr,
+                    cod_trusted_min_orders = :cod_trusted_min_orders,
+                    cod_pickup_only_strikes = :cod_pickup_only_strikes,
+                    cod_auto_restrict_strikes = :cod_auto_restrict_strikes,
+                    cod_auto_restrict_days = :cod_auto_restrict_days,
                     updated_by = :updated_by,
                     updated_at = :updated_at
                 WHERE singleton_key = 'default'
@@ -440,6 +483,13 @@ async def update_platform_settings(
             "weight_reliability": str(current["weight_reliability"]),
             "default_commission_rate_bps": int(current["default_commission_rate_bps"]),
             "default_platform_fee_pkr": str(current["default_platform_fee_pkr"]),
+            "cod_new_user_cap_pkr": str(current["cod_new_user_cap_pkr"]),
+            "cod_trusted_cap_pkr": str(current["cod_trusted_cap_pkr"]),
+            "cod_watchlist_cap_pkr": str(current["cod_watchlist_cap_pkr"]),
+            "cod_trusted_min_orders": int(current["cod_trusted_min_orders"]),
+            "cod_pickup_only_strikes": int(current["cod_pickup_only_strikes"]),
+            "cod_auto_restrict_strikes": int(current["cod_auto_restrict_strikes"]),
+            "cod_auto_restrict_days": int(current["cod_auto_restrict_days"]),
         },
         after_json={
             "weight_distance": str(updated["weight_distance"]),
@@ -447,6 +497,13 @@ async def update_platform_settings(
             "weight_reliability": str(updated["weight_reliability"]),
             "default_commission_rate_bps": int(updated["default_commission_rate_bps"]),
             "default_platform_fee_pkr": str(updated["default_platform_fee_pkr"]),
+            "cod_new_user_cap_pkr": str(updated["cod_new_user_cap_pkr"]),
+            "cod_trusted_cap_pkr": str(updated["cod_trusted_cap_pkr"]),
+            "cod_watchlist_cap_pkr": str(updated["cod_watchlist_cap_pkr"]),
+            "cod_trusted_min_orders": int(updated["cod_trusted_min_orders"]),
+            "cod_pickup_only_strikes": int(updated["cod_pickup_only_strikes"]),
+            "cod_auto_restrict_strikes": int(updated["cod_auto_restrict_strikes"]),
+            "cod_auto_restrict_days": int(updated["cod_auto_restrict_days"]),
         },
         reason=payload.reason,
         now_utc=ts,

@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import assert_owner
 from app.core.errors import AppError
 from app.schemas.orders import CustomerOrderDetailResponse, OrderCreateRequest
+from app.services.cod_trust import compute_customer_cod_trust
 from app.services.geo import (
     DEFAULT_TIMEZONE,
     compute_closed_reason_badge_sql,
@@ -267,6 +268,20 @@ async def place_order(
             "VALIDATION_ERROR",
             "Immediate orders must not specify scheduled_slot_start or scheduled_slot_end.",
             details={"reason": "IMMEDIATE_ORDER_CANNOT_HAVE_SLOTS"},
+        )
+
+    # 3b. Smart COD Trust & Strike check (under Rank 1 user_profiles FOR UPDATE, after idempotency replay)
+    customer_trust = await compute_customer_cod_trust(session, customer_id, now=ts)
+    if customer_trust.tier == "PICKUP_ONLY" and payload.fulfilment_type == "DELIVERY":
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "Delivery is temporarily disabled for your account due to recent failed handovers. Please place a pickup order instead.",
+            details={
+                "reason": "COD_DELIVERY_RESTRICTED_PICKUP_ONLY",
+                "tier": customer_trust.tier,
+                "verified_refusals_30d": customer_trust.verified_refusals_30d,
+            },
         )
 
     # 4. Max-3 PLACED orders check
@@ -669,6 +684,19 @@ async def place_order(
             "VALIDATION_ERROR",
             "Order total exceeds maximum allowed amount.",
             details={"reason": "AMOUNT_OVERFLOW"},
+        )
+
+    if total_cod_due_pkr > customer_trust.max_cod_pkr:
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "Order total exceeds your current COD order cap.",
+            details={
+                "reason": "COD_ORDER_CAP_EXCEEDED",
+                "max_cod_pkr": str(customer_trust.max_cod_pkr),
+                "total_pkr": str(total_cod_due_pkr),
+                "tier": customer_trust.tier,
+            },
         )
 
     # 8. Atomic inserts: orders, order_item_snapshots, history, OP01 job, notifications/outbox, clear cart

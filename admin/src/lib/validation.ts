@@ -402,6 +402,13 @@ export interface PlatformSettingsFormInput {
   reliability_smoothing_m?: string;
   default_commission_rate_bps?: string;
   default_platform_fee_pkr?: string;
+  cod_new_user_cap_pkr?: string;
+  cod_trusted_cap_pkr?: string;
+  cod_watchlist_cap_pkr?: string;
+  cod_trusted_min_orders?: string;
+  cod_pickup_only_strikes?: string;
+  cod_auto_restrict_strikes?: string;
+  cod_auto_restrict_days?: string;
   reason?: string;
 }
 
@@ -421,7 +428,10 @@ export function validatePlatformSettings(
       | "weight_reliability"
       | "rating_prior"
       | "reliability_prior"
-      | "default_platform_fee_pkr";
+      | "default_platform_fee_pkr"
+      | "cod_new_user_cap_pkr"
+      | "cod_trusted_cap_pkr"
+      | "cod_watchlist_cap_pkr";
     label: string;
     maxDecimals: number;
     min: number;
@@ -437,7 +447,20 @@ export function validatePlatformSettings(
     { key: "rating_prior", label: "Rating prior", maxDecimals: 2, min: 0, max: 5 },
     { key: "reliability_prior", label: "Reliability prior", maxDecimals: 3, min: 0, max: 1 },
     { key: "default_platform_fee_pkr", label: "Default platform fee (PKR)", maxDecimals: 2, min: 0, max: MAX_MONEY_PKR },
+    { key: "cod_new_user_cap_pkr", label: "New buyer COD cap (PKR)", maxDecimals: 2, min: 0, exclusiveMin: true, max: MAX_MONEY_PKR },
+    { key: "cod_trusted_cap_pkr", label: "Trusted buyer COD cap (PKR)", maxDecimals: 2, min: 0, exclusiveMin: true, max: MAX_MONEY_PKR },
+    { key: "cod_watchlist_cap_pkr", label: "Watchlist COD cap (PKR)", maxDecimals: 2, min: 0, exclusiveMin: true, max: MAX_MONEY_PKR },
   ];
+
+  const COD_DEFAULTS: Record<string, string | number> = {
+    cod_new_user_cap_pkr: "2000.00",
+    cod_trusted_cap_pkr: "10000.00",
+    cod_watchlist_cap_pkr: "1500.00",
+    cod_trusted_min_orders: 2,
+    cod_pickup_only_strikes: 2,
+    cod_auto_restrict_strikes: 3,
+    cod_auto_restrict_days: 7,
+  };
 
   const parsedDecimals: Partial<Record<string, string>> = {};
   for (const spec of decimalSpecs) {
@@ -446,13 +469,21 @@ export function validatePlatformSettings(
     const res = parseFixedDecimal(raw, spec.label, spec);
     if (!res.ok) return res;
     parsedDecimals[spec.key] = res.value;
-    if (!initial || Number(res.value) !== Number(initial[spec.key])) {
+    const initialVal = initial?.[spec.key] ?? (initial ? COD_DEFAULTS[spec.key] : undefined);
+    if (!initial || initialVal === undefined || Number(res.value) !== Number(initialVal)) {
       body[spec.key] = res.value;
     }
   }
 
   const intSpecs: Array<{
-    key: "rating_smoothing_m" | "reliability_smoothing_m" | "default_commission_rate_bps";
+    key:
+      | "rating_smoothing_m"
+      | "reliability_smoothing_m"
+      | "default_commission_rate_bps"
+      | "cod_trusted_min_orders"
+      | "cod_pickup_only_strikes"
+      | "cod_auto_restrict_strikes"
+      | "cod_auto_restrict_days";
     label: string;
     min: number;
     max: number;
@@ -460,16 +491,38 @@ export function validatePlatformSettings(
     { key: "rating_smoothing_m", label: "Rating smoothing (m)", min: 0, max: INT4_MAX },
     { key: "reliability_smoothing_m", label: "Reliability smoothing (m)", min: 0, max: INT4_MAX },
     { key: "default_commission_rate_bps", label: "Default commission rate (bps)", min: 0, max: 10000 },
+    { key: "cod_trusted_min_orders", label: "Trusted buyer minimum orders", min: 1, max: INT4_MAX },
+    { key: "cod_pickup_only_strikes", label: "Pickup-only strike threshold", min: 1, max: INT4_MAX },
+    { key: "cod_auto_restrict_strikes", label: "Auto-restrict strike threshold", min: 1, max: INT4_MAX },
+    { key: "cod_auto_restrict_days", label: "Auto-restrict duration (days)", min: 1, max: 14 },
   ];
 
+  const parsedInts: Partial<Record<string, number>> = {};
   for (const spec of intSpecs) {
     const raw = input[spec.key];
     if (raw === undefined) continue;
     const res = parseIntRange(raw, spec.label, spec.min, spec.max);
     if (!res.ok) return res;
-    if (!initial || res.value !== initial[spec.key]) {
+    parsedInts[spec.key] = res.value;
+    const initialVal = initial?.[spec.key] ?? (initial ? COD_DEFAULTS[spec.key] : undefined);
+    if (!initial || initialVal === undefined || res.value !== Number(initialVal)) {
       body[spec.key] = res.value;
     }
+  }
+
+  // Cross-field check: cod_auto_restrict_strikes >= cod_pickup_only_strikes
+  const pickupStrikes = parsedInts.cod_pickup_only_strikes ?? initial?.cod_pickup_only_strikes;
+  const autoRestrictStrikes =
+    parsedInts.cod_auto_restrict_strikes ?? initial?.cod_auto_restrict_strikes;
+  if (
+    pickupStrikes !== undefined &&
+    autoRestrictStrikes !== undefined &&
+    autoRestrictStrikes < pickupStrikes
+  ) {
+    return {
+      ok: false,
+      error: "Auto-restrict strike threshold must be greater than or equal to pickup-only strike threshold.",
+    };
   }
 
   // Check weight sum if any weight is present or all 3 are in form/initial

@@ -314,6 +314,44 @@ class CustomerState extends ChangeNotifier {
     await refreshDiscovery();
   }
 
+  /// Switch active checkout & cart fulfilment to `PICKUP` (e.g. for PICKUP_ONLY buyers).
+  Future<void> switchCheckoutToPickup() async {
+    _fulfilmentType = 'PICKUP';
+    final currentCart = _serverCart;
+    if (currentCart != null && currentCart.fulfilmentType != 'PICKUP') {
+      final newTotal = currentCart.itemsSubtotalPkr + currentCart.platformFeePkr;
+      _serverCart = Cart(
+        cartId: currentCart.cartId,
+        seller: currentCart.seller,
+        fulfilmentType: 'PICKUP',
+        items: currentCart.items,
+        itemsSubtotalPkr: currentCart.itemsSubtotalPkr,
+        deliveryFeePkr: null,
+        platformFeePkr: currentCart.platformFeePkr,
+        estimatedTotalPkr: newTotal,
+        minOrderAmountPkr: currentCart.minOrderAmountPkr,
+        meetsMinOrder: currentCart.meetsMinOrder,
+        hasUnavailableItems: currentCart.hasUnavailableItems,
+        deliveryEligibility: currentCart.deliveryEligibility,
+      );
+    }
+    notifyListeners();
+
+    if (_isAuthenticated && currentCart != null && currentCart.items.isNotEmpty) {
+      try {
+        final firstItem = currentCart.items.first;
+        _serverCart = await _apiClient.upsertCartItem(
+          listingId: firstItem.listingId,
+          quantity: firstItem.quantity,
+          fulfilmentType: 'PICKUP',
+        );
+        notifyListeners();
+      } catch (_) {
+        // Keep optimistic PICKUP cart state if background sync fails.
+      }
+    }
+  }
+
   Future<void> setCityWide(bool value) async {
     final effective = _fulfilmentType == 'DELIVERY' ? false : value;
     if (_cityWide == effective) return;

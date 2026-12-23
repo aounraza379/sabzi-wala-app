@@ -150,6 +150,7 @@ export function FailedHandoversPage() {
                 <thead>
                   <tr>
                     <th>Order</th>
+                    <th>Customer Trust</th>
                     <th>Fulfilment</th>
                     <th>COD Due (PKR)</th>
                     <th>Status</th>
@@ -165,6 +166,19 @@ export function FailedHandoversPage() {
                       <td>
                         <div style={{ fontWeight: 600 }}>{item.order_number}</div>
                         <div className="field-hint">{item.failed_handover_reason ?? "—"}</div>
+                      </td>
+                      <td>
+                        {item.customer_trust ? (
+                          <div>
+                            <StatusBadge status={item.customer_trust.tier} />
+                            <div className="field-hint">
+                              {item.customer_trust.completed_orders} completed ·{" "}
+                              {item.customer_trust.verified_refusals_30d} strike(s)
+                            </div>
+                          </div>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td>{item.fulfilment_type}</td>
                       <td>{item.total_cod_due_pkr}</td>
@@ -219,6 +233,19 @@ export function FailedHandoversPage() {
                 <dd>{selected.order_id}</dd>
                 <dt>Customer ID</dt>
                 <dd>{selected.customer_id}</dd>
+                {selected.customer_trust && (
+                  <>
+                    <dt>Customer Trust</dt>
+                    <dd>
+                      <StatusBadge status={selected.customer_trust.tier} />{" "}
+                      <span className="field-hint">
+                        {selected.customer_trust.completed_orders} completed ·{" "}
+                        {selected.customer_trust.verified_refusals_30d} strike(s) (30d) · Cap PKR{" "}
+                        {selected.customer_trust.max_cod_pkr}
+                      </span>
+                    </dd>
+                  </>
+                )}
                 <dt>Fulfilment</dt>
                 <dd>{selected.fulfilment_type}</dd>
                 <dt>Total COD due</dt>
@@ -249,7 +276,8 @@ export function FailedHandoversPage() {
                 <div className="alert alert-success" role="status" style={{ marginTop: 12 }}>
                   Verification saved: <strong>{result.failed_handover_admin_status}</strong> ·
                   Rolling 30d verified count: {result.rolling_30d_verified_count} · Review needed:{" "}
-                  {result.failed_handover_review_needed ? "Yes" : "No"} · Audit log:{" "}
+                  {result.failed_handover_review_needed ? "Yes" : "No"}
+                  {result.auto_restricted ? " · Account auto-restricted" : ""} · Audit log:{" "}
                   <code>{result.audit_log_id}</code>
                 </div>
               )}

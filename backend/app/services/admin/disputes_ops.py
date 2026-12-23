@@ -28,6 +28,10 @@ from app.schemas.admin import (
 )
 from app.schemas.common import PaginatedResponse, build_paginated_response
 from app.services.admin.audit import record_admin_audit_log, resolve_admin_role
+from app.services.cod_trust import (
+    compute_customers_cod_trust_batch,
+    load_cod_trust_settings,
+)
 from app.services.order_events import (
     NotificationSpec,
     emit_bilingual_notification,
@@ -1216,8 +1220,9 @@ async def fetch_pending_failed_handovers_raw(
     *,
     limit: int = 30,
     offset: int = 0,
+    now_utc: datetime | None = None,
 ) -> tuple[int, list[dict[str, Any]]]:
-    """Fetch `FAILED_HANDOVER` orders with `failed_handover_admin_status = 'PENDING_REVIEW'`."""
+    """Fetch `FAILED_HANDOVER` orders with `failed_handover_admin_status = 'PENDING_REVIEW'` and batch-compute trust."""
     total = int(
         (
             await session.execute(
@@ -1261,7 +1266,16 @@ async def fetch_pending_failed_handovers_raw(
         )
     ).mappings().all()
 
-    return total, [dict(r) for r in rows]
+    row_dicts = [dict(r) for r in rows]
+    trust_map = await compute_customers_cod_trust_batch(
+        session,
+        [r["customer_id"] for r in row_dicts],
+        now=now_utc,
+    )
+    for r in row_dicts:
+        r["customer_trust"] = trust_map[r["customer_id"]].to_schema()
+
+    return total, row_dicts
 
 
 async def verify_failed_handover(
@@ -1294,7 +1308,7 @@ async def verify_failed_handover(
         await session.execute(
             text(
                 """
-                SELECT id, failed_handover_review_needed
+                SELECT id, failed_handover_review_needed, is_restricted, restriction_until
                 FROM public.user_profiles
                 WHERE id = :customer_id
                 FOR UPDATE
@@ -1383,19 +1397,109 @@ async def verify_failed_handover(
         ).scalar_one()
     )
 
+    cod_settings = await load_cod_trust_settings(session)
     review_needed = bool(customer["failed_handover_review_needed"])
-    if payload.verdict == "VERIFIED_CUSTOMER_CAUSED" and rolling_count >= 3:
+    auto_restricted = False
+    effective_restriction_until: datetime | None = None
+    moderation_action_id: uuid.UUID | None = None
+
+    if (
+        payload.verdict == "VERIFIED_CUSTOMER_CAUSED"
+        and rolling_count >= cod_settings.cod_auto_restrict_strikes
+    ):
         review_needed = True
+        auto_restricted = True
+        restrict_days = cod_settings.cod_auto_restrict_days
+        new_until = ts + timedelta(days=restrict_days)
+
+        already_indefinite = (
+            bool(customer["is_restricted"]) and customer["restriction_until"] is None
+        )
+        if already_indefinite:
+            effective_restriction_until = None
+            await session.execute(
+                text(
+                    """
+                    UPDATE public.user_profiles
+                    SET failed_handover_review_needed = TRUE,
+                        is_restricted = TRUE,
+                        updated_at = :ts
+                    WHERE id = :customer_id
+                    """
+                ),
+                {"ts": ts, "customer_id": customer_id},
+            )
+        else:
+            existing_until: datetime | None = customer["restriction_until"]
+            effective_restriction_until = (
+                max(existing_until, new_until) if existing_until is not None else new_until
+            )
+            await session.execute(
+                text(
+                    """
+                    UPDATE public.user_profiles
+                    SET failed_handover_review_needed = TRUE,
+                        is_restricted = TRUE,
+                        restriction_until = :restriction_until,
+                        updated_at = :ts
+                    WHERE id = :customer_id
+                    """
+                ),
+                {
+                    "restriction_until": effective_restriction_until,
+                    "ts": ts,
+                    "customer_id": customer_id,
+                },
+            )
+
+        moderation_action_id = uuid.uuid4()
+        auto_reason = (
+            f"Auto-restricted for {restrict_days} days after {rolling_count} verified "
+            f"customer-caused failed handovers within 30 days (order {order['order_number']})."
+        )
         await session.execute(
             text(
                 """
-                UPDATE public.user_profiles
-                SET failed_handover_review_needed = TRUE,
-                    updated_at = :ts
-                WHERE id = :customer_id
+                INSERT INTO public.moderation_actions (
+                    id,
+                    target_user_id,
+                    target_seller_id,
+                    trigger_source,
+                    action_type,
+                    duration_days,
+                    expires_at,
+                    is_active,
+                    reason,
+                    acted_by,
+                    acted_by_role,
+                    created_at
+                )
+                VALUES (
+                    :id,
+                    :target_user_id,
+                    NULL,
+                    'OP09_3_FAILED_HANDOVERS',
+                    'TEMP_CUSTOMER_RESTRICTION',
+                    :duration_days,
+                    :expires_at,
+                    TRUE,
+                    :reason,
+                    :acted_by,
+                    :acted_by_role,
+                    :created_at
+                )
                 """
             ),
-            {"ts": ts, "customer_id": customer_id},
+            {
+                "id": moderation_action_id,
+                "target_user_id": customer_id,
+                "duration_days": restrict_days,
+                "expires_at": new_until,
+                "reason": auto_reason,
+                "acted_by": admin_user.id,
+                "acted_by_role": admin_role,
+                "created_at": ts,
+            },
         )
 
     await emit_bilingual_notification(
@@ -1425,11 +1529,24 @@ async def verify_failed_handover(
         before_json={
             "failed_handover_admin_status": "PENDING_REVIEW",
             "failed_handover_review_needed": bool(customer["failed_handover_review_needed"]),
+            "is_restricted": bool(customer["is_restricted"]),
+            "restriction_until": (
+                customer["restriction_until"].isoformat()
+                if customer["restriction_until"] is not None
+                else None
+            ),
         },
         after_json={
             "failed_handover_admin_status": payload.verdict,
             "rolling_30d_verified_count": rolling_count,
             "failed_handover_review_needed": review_needed,
+            "auto_restricted": auto_restricted,
+            "restriction_until": (
+                effective_restriction_until.isoformat()
+                if effective_restriction_until is not None
+                else None
+            ),
+            "moderation_action_id": str(moderation_action_id) if moderation_action_id is not None else None,
         },
         reason=payload.notes,
         now_utc=ts,
@@ -1441,6 +1558,9 @@ async def verify_failed_handover(
         failed_handover_admin_status=payload.verdict,
         rolling_30d_verified_count=rolling_count,
         failed_handover_review_needed=review_needed,
+        auto_restricted=auto_restricted,
+        restriction_until=effective_restriction_until,
+        moderation_action_id=moderation_action_id,
         verified_by=admin_user.id,
         verified_at=ts,
         audit_log_id=audit_log_id,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,8 +14,14 @@ from app.core.errors import AppError
 from app.core.rate_limit import RATE_LIMIT_AUTH_ACCOUNT, limiter
 from app.core.security import VerifiedJWT
 from app.schemas.auth import AuthMeResponse
+from app.services.cod_trust import compute_customer_cod_trust
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def get_utc_now() -> datetime:
+    """Return current UTC timestamp (overridable in tests)."""
+    return datetime.now(timezone.utc)
 
 
 @router.get("/me", response_model=AuthMeResponse)
@@ -24,6 +32,7 @@ async def get_auth_me(
     session_login: bool = Query(default=False),
     verified_jwt: VerifiedJWT = Depends(get_verified_jwt),
     session: AsyncSession = Depends(get_db),
+    now_utc: datetime = Depends(get_utc_now),
 ) -> AuthMeResponse:
     """Hydrate or fetch the caller's profile, active roles, and seller status."""
     record = await load_user_record(session, verified_jwt.sub)
@@ -65,6 +74,8 @@ async def get_auth_me(
             {"user_id": record.id},
         )
 
+    cod_trust = await compute_customer_cod_trust(session, record.id, now=now_utc)
+
     return AuthMeResponse(
         user_id=record.id,
         full_name=record.full_name,
@@ -77,4 +88,5 @@ async def get_auth_me(
         is_restricted=record.is_restricted,
         restriction_until=record.restriction_until,
         is_banned=record.is_banned,
+        cod_trust=cod_trust.to_schema(),
     )
