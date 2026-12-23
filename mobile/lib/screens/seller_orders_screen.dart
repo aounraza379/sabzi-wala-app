@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../models/json_helpers.dart';
 import '../models/seller.dart';
 import '../state/seller_state.dart';
+import '../widgets/shimmer_skeletons.dart';
 import 'seller_order_detail_screen.dart';
 
 /// 5-tab Seller Order Queue (`new`, `preparing`, `dispatch_ready`, `completed`,
@@ -130,7 +131,9 @@ class _SellerOrderTabList extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     if (isLoading && orders.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return SkeletonList(
+        itemBuilder: (_, _) => const OrderCardSkeleton(),
+      );
     }
 
     if (orders.isEmpty) {

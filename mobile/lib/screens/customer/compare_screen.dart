@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
 import '../../widgets/brand_background.dart';
 import '../../widgets/produce_image.dart';
+import '../../widgets/shimmer_skeletons.dart';
 import 'shop_screen.dart';
 
 class CompareScreen extends StatefulWidget {
@@ -94,7 +95,9 @@ class _CompareScreenState extends State<CompareScreen> {
       body: BrandBackground(
         subtle: true,
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? SkeletonList(
+                itemBuilder: (_, _) => const ListingRowSkeleton(),
+              )
             : _error != null
                 ? Center(child: Text(_error!))
                 : _page == null || _page!.items.isEmpty

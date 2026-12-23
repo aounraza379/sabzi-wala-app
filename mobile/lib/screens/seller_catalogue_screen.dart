@@ -6,6 +6,7 @@ import '../models/json_helpers.dart';
 import '../models/seller.dart';
 import '../state/seller_state.dart';
 import '../widgets/produce_image.dart';
+import '../widgets/shimmer_skeletons.dart';
 
 const List<String> kUnitTypes = [
   'kg',
@@ -437,7 +438,9 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
     if (sellerState.isLoadingCatalogue &&
         sellerState.categories.isEmpty &&
         sellerState.listings.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return SkeletonList(
+        itemBuilder: (_, _) => const ListingRowSkeleton(),
+      );
     }
 
     return RefreshIndicator(

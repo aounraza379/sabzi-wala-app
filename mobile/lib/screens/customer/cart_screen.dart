@@ -6,6 +6,7 @@ import '../../models/json_helpers.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
 import '../../widgets/produce_image.dart';
+import '../../widgets/shimmer_skeletons.dart';
 import 'checkout_screen.dart';
 
 class CartScreen extends StatefulWidget {
@@ -28,6 +29,22 @@ class _CartScreenState extends State<CartScreen> {
     });
   }
 
+  Future<void> _updateQuantityWithFeedback(
+    CustomerState customerState,
+    String listingId,
+    double nextQty,
+  ) async {
+    await customerState.updateCartItemQuantity(listingId, nextQty);
+    if (!mounted) return;
+    final err = customerState.errorMessage;
+    if (err != null && err.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err)),
+      );
+      customerState.clearError();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -41,7 +58,9 @@ class _CartScreenState extends State<CartScreen> {
         (mergeResult.warnings.isNotEmpty || mergeResult.skippedItems.isNotEmpty);
 
     if (customerState.isLoadingCart) {
-      return const Center(child: CircularProgressIndicator());
+      return SkeletonList(
+        itemBuilder: (_, _) => const ListingRowSkeleton(),
+      );
     }
 
     if (isGuest) {
@@ -230,7 +249,8 @@ class _CartScreenState extends State<CartScreen> {
                       IconButton(
                         key: Key('cart_dec_${item.listingId}'),
                         icon: const Icon(Icons.remove_circle_outline),
-                        onPressed: () => customerState.updateCartItemQuantity(
+                        onPressed: () => _updateQuantityWithFeedback(
+                          customerState,
                           item.listingId,
                           item.quantity - 1,
                         ),
@@ -239,7 +259,8 @@ class _CartScreenState extends State<CartScreen> {
                       IconButton(
                         key: Key('cart_inc_${item.listingId}'),
                         icon: const Icon(Icons.add_circle_outline),
-                        onPressed: () => customerState.updateCartItemQuantity(
+                        onPressed: () => _updateQuantityWithFeedback(
+                          customerState,
                           item.listingId,
                           item.quantity + 1,
                         ),

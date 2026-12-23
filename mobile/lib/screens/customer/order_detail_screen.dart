@@ -8,6 +8,7 @@ import '../../models/order.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
 import '../../state/dispute_review_state.dart';
+import '../../widgets/shimmer_skeletons.dart';
 import '../disputes/evidence_picker_section.dart';
 
 class OrderDetailScreen extends StatefulWidget {
@@ -378,7 +379,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         title: Text(order?.orderNumber ?? l10n.ordersTab),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? SkeletonList(
+              itemCount: 3,
+              itemBuilder: (_, _) => const OrderCardSkeleton(),
+            )
           : order == null
               ? Center(
                   child: Text(

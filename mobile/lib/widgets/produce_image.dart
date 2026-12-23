@@ -87,12 +87,33 @@ class ProduceImage extends StatelessWidget {
     );
   }
 
+  int _decodeDimension(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return (size * dpr).round().clamp(64, 512);
+  }
+
+  Widget _fadeFrameBuilder(
+    BuildContext context,
+    Widget child,
+    int? frame,
+    bool wasSynchronouslyLoaded,
+  ) {
+    if (wasSynchronouslyLoaded) return child;
+    return AnimatedOpacity(
+      opacity: frame == null ? 0.0 : 1.0,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      child: child,
+    );
+  }
+
   Widget _buildLocalAsset(String assetPath) {
     return Image.asset(
       assetPath,
       width: size,
       height: size,
       fit: BoxFit.cover,
+      frameBuilder: _fadeFrameBuilder,
       errorBuilder: (_, _, _) => _buildFallbackIcon(),
     );
   }
@@ -103,13 +124,17 @@ class ProduceImage extends StatelessWidget {
       titleEn: titleEn,
       titleUr: titleUr,
     );
+    final decodeDim = _decodeDimension(context);
 
     final Widget imageWidget = _hasNetworkUrl
         ? Image.network(
             imageUrl!.trim(),
             width: size,
             height: size,
+            cacheWidth: decodeDim,
+            cacheHeight: decodeDim,
             fit: BoxFit.cover,
+            frameBuilder: _fadeFrameBuilder,
             errorBuilder: (_, _, _) => _buildLocalAsset(assetPath),
           )
         : _buildLocalAsset(assetPath);
@@ -190,13 +215,26 @@ class ShopBadge extends StatelessWidget {
     if (!_hasNetworkUrl) {
       return _buildDefaultBadge();
     }
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final decodeDim = (size * dpr).round().clamp(64, 512);
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: Image.network(
         imageUrl!.trim(),
         width: size,
         height: size,
+        cacheWidth: decodeDim,
+        cacheHeight: decodeDim,
         fit: BoxFit.cover,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (wasSynchronouslyLoaded) return child;
+          return AnimatedOpacity(
+            opacity: frame == null ? 0.0 : 1.0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            child: child,
+          );
+        },
         errorBuilder: (_, _, _) => _buildDefaultBadge(),
       ),
     );

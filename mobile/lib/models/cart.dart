@@ -106,6 +106,32 @@ class CartItem {
       unavailableReason: json['unavailable_reason'] as String?,
     );
   }
+
+  CartItem copyWith({
+    double? quantity,
+    double? lineTotalPkr,
+    bool? effectiveIsAvailable,
+    bool? isQuantityAvailable,
+    String? unavailableReason,
+  }) {
+    final nextQty = quantity ?? this.quantity;
+    return CartItem(
+      listingId: listingId,
+      titleEn: titleEn,
+      titleUr: titleUr,
+      unitType: unitType,
+      customUnitLabel: customUnitLabel,
+      imagePath: imagePath,
+      unitPricePkr: unitPricePkr,
+      quantity: nextQty,
+      lineTotalPkr: lineTotalPkr ?? (unitPricePkr * nextQty),
+      stockMode: stockMode,
+      stockQty: stockQty,
+      effectiveIsAvailable: effectiveIsAvailable ?? this.effectiveIsAvailable,
+      isQuantityAvailable: isQuantityAvailable ?? this.isQuantityAvailable,
+      unavailableReason: unavailableReason ?? this.unavailableReason,
+    );
+  }
 }
 
 class CartDeliveryEligibility {
@@ -192,6 +218,36 @@ class Cart {
       deliveryEligibility: eligRaw is Map<String, dynamic>
           ? CartDeliveryEligibility.fromJson(eligRaw)
           : null,
+    );
+  }
+
+  Cart copyWith({
+    String? cartId,
+    CartSellerSummary? seller,
+    String? fulfilmentType,
+    List<CartItem>? items,
+    double? itemsSubtotalPkr,
+    double? deliveryFeePkr,
+    double? platformFeePkr,
+    double? estimatedTotalPkr,
+    double? minOrderAmountPkr,
+    bool? meetsMinOrder,
+    bool? hasUnavailableItems,
+    CartDeliveryEligibility? deliveryEligibility,
+  }) {
+    return Cart(
+      cartId: cartId ?? this.cartId,
+      seller: seller ?? this.seller,
+      fulfilmentType: fulfilmentType ?? this.fulfilmentType,
+      items: items ?? this.items,
+      itemsSubtotalPkr: itemsSubtotalPkr ?? this.itemsSubtotalPkr,
+      deliveryFeePkr: deliveryFeePkr ?? this.deliveryFeePkr,
+      platformFeePkr: platformFeePkr ?? this.platformFeePkr,
+      estimatedTotalPkr: estimatedTotalPkr ?? this.estimatedTotalPkr,
+      minOrderAmountPkr: minOrderAmountPkr ?? this.minOrderAmountPkr,
+      meetsMinOrder: meetsMinOrder ?? this.meetsMinOrder,
+      hasUnavailableItems: hasUnavailableItems ?? this.hasUnavailableItems,
+      deliveryEligibility: deliveryEligibility ?? this.deliveryEligibility,
     );
   }
 }

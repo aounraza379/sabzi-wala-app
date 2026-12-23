@@ -6,6 +6,7 @@ import '../models/notification.dart';
 import '../state/app_state.dart';
 import '../state/notification_state.dart';
 import '../widgets/brand_background.dart';
+import '../widgets/shimmer_skeletons.dart';
 import 'customer/order_detail_screen.dart';
 import 'seller_order_detail_screen.dart';
 
@@ -131,7 +132,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           Expanded(
             child: notifState.isLoading && notifState.items.isEmpty
-                ? const Center(child: CircularProgressIndicator())
+                ? SkeletonList(
+                    itemBuilder: (_, _) => const ListingRowSkeleton(),
+                  )
                 : notifState.items.isEmpty
                     ? Center(
                         child: Text(

@@ -33,6 +33,18 @@ class City {
       centerLng: parseDouble(json['center_lng']),
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'slug': slug,
+      'name_en': nameEn,
+      'name_ur': nameUr,
+      'timezone': timezone,
+      'center_lat': centerLat,
+      'center_lng': centerLng,
+    };
+  }
 }
 
 class Area {
@@ -67,6 +79,18 @@ class Area {
       centroidLng: parseDouble(json['centroid_lng']),
       distanceKm: parseDoubleOrNull(json['distance_km']),
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'city_id': cityId,
+      'name_en': nameEn,
+      'name_ur': nameUr,
+      'centroid_lat': centroidLat,
+      'centroid_lng': centroidLng,
+      if (distanceKm != null) 'distance_km': distanceKm,
+    };
   }
 }
 
@@ -162,6 +186,29 @@ class ShopSummary {
       ratingCount: parseIntSafe(json['rating_count']),
       avgRating: parseDoubleOrNull(json['avg_rating']),
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'seller_id': sellerId,
+      'city_id': cityId,
+      'area_id': areaId,
+      'shop_name_en': shopNameEn,
+      'shop_name_ur': shopNameUr,
+      'shop_address': shopAddress,
+      'shop_image_url': shopImageUrl,
+      'lat': lat,
+      'lng': lng,
+      'distance_km': distanceKm,
+      'is_currently_open': isCurrentlyOpen,
+      'closed_reason_badge': closedReasonBadge,
+      'pickup_enabled': pickupEnabled,
+      'delivery_enabled': deliveryEnabled,
+      'delivery_fee_pkr': deliveryFeePkr,
+      'min_order_amount_pkr': minOrderAmountPkr,
+      'rating_count': ratingCount,
+      'avg_rating': avgRating,
+    };
   }
 }
 

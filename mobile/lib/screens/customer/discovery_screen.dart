@@ -7,6 +7,7 @@ import '../../models/json_helpers.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
 import '../../widgets/produce_image.dart';
+import '../../widgets/shimmer_skeletons.dart';
 import '../../widgets/status_labels.dart';
 import 'compare_screen.dart';
 import 'shop_screen.dart';
@@ -332,7 +333,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         // Shop & Search Results
         Expanded(
           child: customerState.isLoadingShops || customerState.isSearching
-              ? const Center(child: CircularProgressIndicator())
+              ? SkeletonList(
+                  itemBuilder: (_, _) => const ShopCardSkeleton(),
+                )
               : customerState.searchQuery.isNotEmpty &&
                       customerState.searchResult != null
                   ? _SearchResultsList(

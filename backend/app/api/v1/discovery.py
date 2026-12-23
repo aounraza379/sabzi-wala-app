@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -44,12 +45,37 @@ from app.services.storage import build_public_shop_image_url
 router = APIRouter(prefix="/discovery", tags=["discovery"])
 
 
+_CACHE_TTL_SECONDS = 60.0
+_monotonic = time.monotonic
+_pickup_radii_cache: tuple[float, tuple[float, float]] | None = None
+_city_timezone_cache: dict[uuid.UUID, tuple[float, str]] = {}
+
+
+def invalidate_pickup_radii_cache() -> None:
+    """Clear the in-memory pickup radii TTL cache."""
+    global _pickup_radii_cache
+    _pickup_radii_cache = None
+
+
+def invalidate_city_timezone_cache(city_id: uuid.UUID | None = None) -> None:
+    """Clear one city's timezone TTL cache entry, or all entries when city_id is None."""
+    if city_id is None:
+        _city_timezone_cache.clear()
+    else:
+        _city_timezone_cache.pop(city_id, None)
+
+
 def get_utc_now() -> datetime:
     """Injectable UTC clock dependency (override in tests instead of sleeping)."""
     return datetime.now(timezone.utc)
 
 
 async def _load_active_city_timezone(session: AsyncSession, city_id: uuid.UUID) -> str:
+    now = _monotonic()
+    cached = _city_timezone_cache.get(city_id)
+    if cached is not None and now < cached[0]:
+        return cached[1]
+
     tz = (
         await session.execute(
             text("SELECT timezone FROM public.cities WHERE id = :city_id AND is_active = TRUE"),
@@ -58,10 +84,17 @@ async def _load_active_city_timezone(session: AsyncSession, city_id: uuid.UUID) 
     ).scalar_one_or_none()
     if tz is None:
         raise AppError(404, "RESOURCE_NOT_FOUND", "Active city not found.")
-    return str(tz)
+    tz_str = str(tz)
+    _city_timezone_cache[city_id] = (now + _CACHE_TTL_SECONDS, tz_str)
+    return tz_str
 
 
 async def _load_pickup_radii(session: AsyncSession) -> tuple[float, float]:
+    global _pickup_radii_cache
+    now = _monotonic()
+    if _pickup_radii_cache is not None and now < _pickup_radii_cache[0]:
+        return _pickup_radii_cache[1]
+
     row = (
         await session.execute(
             text(
@@ -74,8 +107,11 @@ async def _load_pickup_radii(session: AsyncSession) -> tuple[float, float]:
         )
     ).mappings().first()
     if row is None:
-        return (10.0, 25.0)
-    return (float(row["pickup_default_radius_km"]), float(row["pickup_city_cap_km"]))
+        result = (10.0, 25.0)
+    else:
+        result = (float(row["pickup_default_radius_km"]), float(row["pickup_city_cap_km"]))
+    _pickup_radii_cache = (now + _CACHE_TTL_SECONDS, result)
+    return result
 
 
 def _build_coverage_cte_sql(

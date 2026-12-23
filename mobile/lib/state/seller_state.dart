@@ -443,10 +443,12 @@ class SellerState extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final cats = await _apiClient.getSellerCategories();
-      final items = await _apiClient.getSellerListings();
-      _categories = cats;
-      _listings = items;
+      final results = await Future.wait([
+        _apiClient.getSellerCategories(),
+        _apiClient.getSellerListings(),
+      ]);
+      _categories = results[0] as List<SellerCategory>;
+      _listings = results[1] as List<SellerListing>;
     } catch (err) {
       _captureError(err);
     } finally {

@@ -6,15 +6,18 @@ import '../models/address.dart';
 import '../models/cart.dart';
 import '../models/discovery.dart';
 import '../models/order.dart';
+import '../services/local_cache_service.dart';
 
 /// Manages customer & guest discovery, cart, checkout, addresses, and orders.
 class CustomerState extends ChangeNotifier {
   CustomerState({
     required this._apiClient,
     this._isAuthenticated = false,
-  });
+    LocalCacheService? cacheService,
+  }) : _cacheService = cacheService ?? const LocalCacheService();
 
   final ApiClient _apiClient;
+  final LocalCacheService _cacheService;
   bool _isAuthenticated;
 
   // Location & fulfilment
@@ -153,19 +156,56 @@ class CustomerState extends ChangeNotifier {
   Future<void> initDiscovery() async {
     if (_discoveryInitialized && _cities.isNotEmpty) return;
     _discoveryInitialized = true;
-    _isLoadingShops = true;
     _errorMessage = null;
+
+    // Stale-while-revalidate: hydrate from local cache immediately so returning
+    // users see cached cities/areas/shops without a blocking loading spinner.
+    var hydratedShops = false;
+    final cachedCities = await _cacheService.loadCities();
+    if (cachedCities != null && cachedCities.isNotEmpty) {
+      _cities = cachedCities;
+      _selectedCity = _cities.first;
+      _lat = _selectedCity!.centerLat;
+      _lng = _selectedCity!.centerLng;
+      final cachedAreas = await _cacheService.loadAreas(_selectedCity!.id);
+      if (cachedAreas != null && cachedAreas.isNotEmpty) {
+        _areas = cachedAreas;
+        _selectedArea = _areas.first;
+        _lat = _selectedArea!.centroidLat;
+        _lng = _selectedArea!.centroidLng;
+      }
+      final isDelivery = _fulfilmentType == 'DELIVERY';
+      final cachedAreaId = isDelivery
+          ? (_selectedArea?.id ?? (_areas.isNotEmpty ? _areas.first.id : null))
+          : _selectedArea?.id;
+      final cachedShops = await _cacheService.loadShops(
+        cityId: _selectedCity!.id,
+        areaId: cachedAreaId,
+        fulfilmentType: _fulfilmentType,
+        cityWide: isDelivery ? false : _cityWide,
+      );
+      if (cachedShops != null && cachedShops.isNotEmpty) {
+        _shops = cachedShops;
+        hydratedShops = true;
+      }
+    }
+
+    _isLoadingShops = !hydratedShops;
     notifyListeners();
 
     try {
-      _cities = await _apiClient.getCities();
-      if (_cities.isNotEmpty) {
-        _selectedCity = _cities.first;
+      final freshCities = await _apiClient.getCities();
+      _cities = freshCities;
+      if (freshCities.isNotEmpty) {
+        await _cacheService.saveCities(freshCities);
+        _selectedCity = freshCities.first;
         _lat = _selectedCity!.centerLat;
         _lng = _selectedCity!.centerLng;
-        _areas = await _apiClient.getCityAreas(_selectedCity!.id);
-        if (_areas.isNotEmpty) {
-          _selectedArea = _areas.first;
+        final freshAreas = await _apiClient.getCityAreas(_selectedCity!.id);
+        _areas = freshAreas;
+        if (freshAreas.isNotEmpty) {
+          await _cacheService.saveAreas(_selectedCity!.id, freshAreas);
+          _selectedArea = freshAreas.first;
           _lat = _selectedArea!.centroidLat;
           _lng = _selectedArea!.centroidLng;
         }
@@ -195,6 +235,7 @@ class CustomerState extends ChangeNotifier {
     try {
       _areas = await _apiClient.getCityAreas(city.id);
       if (_areas.isNotEmpty) {
+        await _cacheService.saveAreas(city.id, _areas);
         _selectedArea = _areas.first;
         _lat = _selectedArea!.centroidLat;
         _lng = _selectedArea!.centroidLng;
@@ -314,13 +355,21 @@ class CustomerState extends ChangeNotifier {
       _shops = const [];
       return;
     }
+    final effectiveCityWide = isDelivery ? false : _cityWide;
     _shops = await _apiClient.getDiscoveryShops(
       cityId: city.id,
       fulfilmentType: _fulfilmentType,
       areaId: effectiveAreaId,
       lat: _lat,
       lng: _lng,
-      cityWide: isDelivery ? false : _cityWide,
+      cityWide: effectiveCityWide,
+    );
+    await _cacheService.saveShops(
+      cityId: city.id,
+      areaId: effectiveAreaId,
+      fulfilmentType: _fulfilmentType,
+      cityWide: effectiveCityWide,
+      shops: _shops,
     );
   }
 
@@ -452,8 +501,42 @@ class CustomerState extends ChangeNotifier {
       return true;
     }
 
-    _isLoadingCart = true;
-    notifyListeners();
+    final previousCart = _serverCart;
+    final isSameSeller = previousCart != null &&
+        previousCart.seller != null &&
+        previousCart.seller!.id == listing.sellerId;
+
+    if (isSameSeller) {
+      final nextItems = List<CartItem>.from(previousCart.items);
+      final idx = nextItems.indexWhere((i) => i.listingId == listing.id);
+      if (idx >= 0) {
+        nextItems[idx] = nextItems[idx].copyWith(quantity: quantity);
+      } else {
+        nextItems.add(
+          CartItem(
+            listingId: listing.id,
+            titleEn: listing.titleEn,
+            titleUr: listing.titleUr,
+            unitType: listing.unitType,
+            customUnitLabel: listing.customUnitLabel,
+            imagePath: listing.imagePath,
+            unitPricePkr: listing.pricePkr,
+            quantity: quantity,
+            lineTotalPkr: listing.pricePkr * quantity,
+            stockMode: listing.stockMode,
+            stockQty: listing.stockQty,
+            effectiveIsAvailable: listing.effectiveIsAvailable,
+            isQuantityAvailable: true,
+          ),
+        );
+      }
+      _serverCart = _recalculateOptimisticCart(previousCart, nextItems);
+      notifyListeners();
+    } else {
+      _isLoadingCart = true;
+      notifyListeners();
+    }
+
     try {
       _serverCart = await _apiClient.upsertCartItem(
         listingId: listing.id,
@@ -464,6 +547,7 @@ class CustomerState extends ChangeNotifier {
       _pendingConflict = null;
       return true;
     } on ApiError catch (err) {
+      _serverCart = previousCart;
       if (err.statusCode == 409 && err.code == 'CART_SELLER_CONFLICT') {
         _pendingConflict = CartConflict(
           listingId: listing.id,
@@ -476,10 +560,35 @@ class CustomerState extends ChangeNotifier {
         _errorMessage = _mapApiError(err);
       }
       return false;
+    } catch (_) {
+      _serverCart = previousCart;
+      _errorMessage = 'Could not update cart. Please try again.';
+      return false;
     } finally {
       _isLoadingCart = false;
       notifyListeners();
     }
+  }
+
+  Cart _recalculateOptimisticCart(Cart base, List<CartItem> nextItems) {
+    if (nextItems.isEmpty) {
+      return const Cart();
+    }
+    final subtotal = nextItems.fold(0.0, (sum, i) => sum + i.lineTotalPkr);
+    final deliveryFee = base.deliveryFeePkr ?? 0.0;
+    final estimatedTotal = subtotal + deliveryFee + base.platformFeePkr;
+    final meetsMin =
+        base.minOrderAmountPkr == null || subtotal >= base.minOrderAmountPkr!;
+    final hasUnavailable = nextItems.any(
+      (i) => !i.effectiveIsAvailable || !i.isQuantityAvailable,
+    );
+    return base.copyWith(
+      items: nextItems,
+      itemsSubtotalPkr: subtotal,
+      estimatedTotalPkr: estimatedTotal,
+      meetsMinOrder: meetsMin,
+      hasUnavailableItems: hasUnavailable,
+    );
   }
 
   Future<bool> resolveConflictAndSwitch() async {
@@ -536,19 +645,30 @@ class CustomerState extends ChangeNotifier {
       return;
     }
 
-    _isLoadingCart = true;
+    final previousCart = _serverCart;
     _errorMessage = null;
-    notifyListeners();
+    if (previousCart != null) {
+      final nextItems = previousCart.items
+          .map(
+            (i) => i.listingId == listingId ? i.copyWith(quantity: quantity) : i,
+          )
+          .toList();
+      _serverCart = _recalculateOptimisticCart(previousCart, nextItems);
+      notifyListeners();
+    }
     try {
       _serverCart = await _apiClient.upsertCartItem(
         listingId: listingId,
         quantity: quantity,
-        fulfilmentType: _serverCart?.fulfilmentType ?? _fulfilmentType,
+        fulfilmentType: previousCart?.fulfilmentType ?? _fulfilmentType,
       );
     } on ApiError catch (err) {
+      _serverCart = previousCart;
       _errorMessage = _mapApiError(err);
+    } catch (_) {
+      _serverCart = previousCart;
+      _errorMessage = 'Could not update cart. Please try again.';
     } finally {
-      _isLoadingCart = false;
       notifyListeners();
     }
   }
@@ -560,15 +680,23 @@ class CustomerState extends ChangeNotifier {
       return;
     }
 
-    _isLoadingCart = true;
+    final previousCart = _serverCart;
     _errorMessage = null;
-    notifyListeners();
+    if (previousCart != null) {
+      final nextItems =
+          previousCart.items.where((i) => i.listingId != listingId).toList();
+      _serverCart = _recalculateOptimisticCart(previousCart, nextItems);
+      notifyListeners();
+    }
     try {
       _serverCart = await _apiClient.removeCartItem(listingId);
     } on ApiError catch (err) {
+      _serverCart = previousCart;
       _errorMessage = _mapApiError(err);
+    } catch (_) {
+      _serverCart = previousCart;
+      _errorMessage = 'Could not update cart. Please try again.';
     } finally {
-      _isLoadingCart = false;
       notifyListeners();
     }
   }

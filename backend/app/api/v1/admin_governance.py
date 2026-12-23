@@ -9,6 +9,10 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, get_auth_admin_client, require_super_admin
+from app.api.v1.discovery import (
+    invalidate_city_timezone_cache,
+    invalidate_pickup_radii_cache,
+)
 from app.core.db import get_db
 from app.schemas.admin import (
     AdminAreaCreateRequest,
@@ -165,12 +169,14 @@ async def patch_admin_platform_settings(
     now_utc: datetime = Depends(get_utc_now),
 ) -> PlatformSettingsResponse:
     """Update singleton `platform_settings` (`super_admin` ONLY)."""
-    return await update_platform_settings(
+    result = await update_platform_settings(
         session,
         super_admin=current_user,
         payload=payload,
         now_utc=now_utc,
     )
+    invalidate_pickup_radii_cache()
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -190,7 +196,14 @@ async def post_admin_city(
     now_utc: datetime = Depends(get_utc_now),
 ) -> AdminCityResponse:
     """Create a city (`super_admin` ONLY)."""
-    return await create_city(session, super_admin=current_user, payload=payload, now_utc=now_utc)
+    result = await create_city(
+        session,
+        super_admin=current_user,
+        payload=payload,
+        now_utc=now_utc,
+    )
+    invalidate_city_timezone_cache(result.id)
+    return result
 
 
 @router.patch(
@@ -205,13 +218,15 @@ async def patch_admin_city(
     now_utc: datetime = Depends(get_utc_now),
 ) -> AdminCityResponse:
     """Update a city (`super_admin` ONLY)."""
-    return await update_city(
+    result = await update_city(
         session,
         city_id=city_id,
         super_admin=current_user,
         payload=payload,
         now_utc=now_utc,
     )
+    invalidate_city_timezone_cache(city_id)
+    return result
 
 
 @router.post(

@@ -27,6 +27,7 @@ router = APIRouter(tags=["geography"])
 
 @router.get("/cities", response_model=CitiesResponse)
 async def list_cities(
+    response: Response,
     session: AsyncSession = Depends(get_db),
 ) -> CitiesResponse:
     """List all active cities (`cities WHERE is_active = TRUE`)."""
@@ -43,6 +44,7 @@ async def list_cities(
         )
     ).mappings().all()
 
+    response.headers["Cache-Control"] = "public, max-age=300"
     return CitiesResponse(
         items=[
             CityItem(
@@ -62,6 +64,7 @@ async def list_cities(
 @router.get("/cities/{city_id}/areas", response_model=AreasResponse)
 async def list_city_areas(
     city_id: uuid.UUID,
+    response: Response,
     session: AsyncSession = Depends(get_db),
 ) -> AreasResponse:
     """List active neighborhoods for an active city."""
@@ -88,6 +91,7 @@ async def list_city_areas(
         )
     ).mappings().all()
 
+    response.headers["Cache-Control"] = "public, max-age=300"
     return AreasResponse(
         city_id=city_id,
         items=[

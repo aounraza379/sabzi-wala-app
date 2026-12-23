@@ -6,6 +6,7 @@ import '../../models/json_helpers.dart';
 import '../../models/order.dart';
 import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
+import '../../widgets/shimmer_skeletons.dart';
 import 'order_detail_screen.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -49,7 +50,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
           ),
           Expanded(
             child: customerState.isLoadingOrders
-                ? const Center(child: CircularProgressIndicator())
+                ? SkeletonList(
+                    itemBuilder: (_, _) => const OrderCardSkeleton(),
+                  )
                 : TabBarView(
                     children: [
                       _OrderList(

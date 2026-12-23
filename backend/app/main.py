@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.api.v1.router import v1_router
 from app.core.config import Settings, get_settings
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
     app.state.limiter = limiter
     register_exception_handlers(app)
 
+    app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,

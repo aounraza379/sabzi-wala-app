@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../../state/customer_state.dart';
 import '../../widgets/brand_background.dart';
 import '../../widgets/produce_image.dart';
+import '../../widgets/shimmer_skeletons.dart';
 import '../../widgets/status_labels.dart';
 import 'compare_screen.dart';
 
@@ -59,14 +60,19 @@ class _ShopScreenState extends State<ShopScreen>
 
     try {
       final api = appState.apiClient;
-      final detail = await api.getShopDetail(
-        widget.sellerId,
-        lat: customerState.lat,
-        lng: customerState.lng,
-        areaId: customerState.selectedArea?.id,
-      );
-      final listings = await api.getShopListings(widget.sellerId);
-      final reviews = await api.getShopReviews(widget.sellerId);
+      final results = await Future.wait<dynamic>([
+        api.getShopDetail(
+          widget.sellerId,
+          lat: customerState.lat,
+          lng: customerState.lng,
+          areaId: customerState.selectedArea?.id,
+        ),
+        api.getShopListings(widget.sellerId),
+        api.getShopReviews(widget.sellerId),
+      ]);
+      final detail = results[0] as ShopDetail;
+      final listings = results[1] as List<ListingItem>;
+      final reviews = results[2] as ShopReviewsPage;
       if (!mounted) return;
       setState(() {
         _detail = detail;
@@ -176,7 +182,9 @@ class _ShopScreenState extends State<ShopScreen>
       body: BrandBackground(
         subtle: true,
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? SkeletonList(
+                itemBuilder: (_, _) => const ListingRowSkeleton(),
+              )
             : _error != null
                 ? Center(child: Text(_error!))
                 : Column(
