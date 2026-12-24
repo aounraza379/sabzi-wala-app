@@ -34,6 +34,31 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await engine.dispose()
 
 
+def build_cors_origins(settings: Settings) -> list[str]:
+    """Return deduplicated, normalized CORS allow-list origins."""
+    raw_items: list[str] = [settings.ADMIN_WEB_URL]
+    if settings.CORS_ORIGINS:
+        raw_items.extend(settings.CORS_ORIGINS.split(","))
+    origins: list[str] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        cleaned = item.strip().rstrip("/")
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            origins.append(cleaned)
+    return origins
+
+
+def build_cors_origin_regex(settings: Settings) -> str | None:
+    """Allow localhost/tunnel dev origins only outside production."""
+    if settings.APP_ENV.strip().lower() == "production":
+        return None
+    return (
+        r"^https://[a-zA-Z0-9-]+\.trycloudflare\.com$"
+        r"|^http://(localhost|127\.0\.0\.1)(:\d+)?$"
+    )
+
+
 def create_app() -> FastAPI:
     """Construct and configure the FastAPI application."""
     settings = get_settings()
@@ -50,11 +75,8 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings.ADMIN_WEB_URL],
-        allow_origin_regex=(
-            r"^https://[a-zA-Z0-9-]+\.trycloudflare\.com$"
-            r"|^http://(localhost|127\.0\.0\.1)(:\d+)?$"
-        ),
+        allow_origins=build_cors_origins(settings),
+        allow_origin_regex=build_cors_origin_regex(settings),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

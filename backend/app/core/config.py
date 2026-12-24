@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     SUPABASE_JWKS_URL: str
     SUPABASE_SERVICE_ROLE_KEY: str | None = None
     ADMIN_WEB_URL: str
+    CORS_ORIGINS: str | None = None
     TRUST_PROXY_HEADERS: bool = False
     ENABLE_IN_PROCESS_WORKER: bool = False
     WORKER_TIMER_POLL_SECONDS: float = 5.0
