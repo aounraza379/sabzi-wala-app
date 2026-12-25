@@ -38,22 +38,19 @@ Copy-Item (Join-Path $backend "requirements.txt") $work
 Copy-Item (Join-Path $backend "app") (Join-Path $work "app") -Recurse
 Get-ChildItem (Join-Path $work "app") -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
 
-# Make sure the Space README declares Docker + port 7860
+# Make sure the Space README declares Docker + port 7860 (UTF-8 without BOM so emojis stay valid)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $readme = Join-Path $work "README.md"
 if (-not (Test-Path $readme)) {
-    @"
----
-title: Sabzi Wala API
-emoji: 🥬
-colorFrom: green
-colorTo: green
-sdk: docker
-app_port: 7860
-pinned: false
----
-"@ | Set-Content -Encoding UTF8 $readme
-} elseif (-not (Select-String -Path $readme -Pattern "app_port" -Quiet)) {
-    (Get-Content $readme -Raw) -replace "(?s)^---\r?\n(.*?)\r?\n---", "---`n`$1`napp_port: 7860`n---" | Set-Content -Encoding UTF8 $readme
+    $leafEmoji = [char]::ConvertFromUtf32(0x1F96C)
+    $defaultReadme = "---`ntitle: Sabzi Wala API`nemoji: $leafEmoji`ncolorFrom: green`ncolorTo: green`nsdk: docker`napp_port: 7860`npinned: false`n---`n"
+    [System.IO.File]::WriteAllText($readme, $defaultReadme, $utf8NoBom)
+} else {
+    $existingReadme = [System.IO.File]::ReadAllText($readme, $utf8NoBom)
+    if ($existingReadme -notmatch "(?m)^app_port\s*:") {
+        $updatedReadme = $existingReadme -replace "(?s)^---\r?\n(.*?)\r?\n---", "---`n`$1`napp_port: 7860`n---"
+        [System.IO.File]::WriteAllText($readme, $updatedReadme, $utf8NoBom)
+    }
 }
 
 Push-Location $work
