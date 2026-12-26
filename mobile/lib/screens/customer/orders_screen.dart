@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,13 +12,21 @@ import '../../widgets/shimmer_skeletons.dart';
 import 'order_detail_screen.dart';
 
 class OrdersScreen extends StatefulWidget {
-  const OrdersScreen({super.key});
+  const OrdersScreen({
+    super.key,
+    this.isActive = true,
+  });
+
+  final bool isActive;
 
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
 }
 
 class _OrdersScreenState extends State<OrdersScreen> {
+  static const Duration _autoRefreshInterval = Duration(seconds: 15);
+  Timer? _autoRefreshTimer;
+
   @override
   void initState() {
     super.initState();
@@ -24,6 +34,39 @@ class _OrdersScreenState extends State<OrdersScreen> {
       if (!mounted) return;
       context.read<CustomerState>().loadOrders();
     });
+    if (widget.isActive) {
+      _startAutoRefresh();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant OrdersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _startAutoRefresh();
+      unawaited(context.read<CustomerState>().loadOrders(silent: true));
+    } else if (!widget.isActive && oldWidget.isActive) {
+      _stopAutoRefresh();
+    }
+  }
+
+  void _startAutoRefresh() {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = Timer.periodic(_autoRefreshInterval, (_) {
+      if (!mounted || !widget.isActive) return;
+      unawaited(context.read<CustomerState>().loadOrders(silent: true));
+    });
+  }
+
+  void _stopAutoRefresh() {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = null;
+  }
+
+  @override
+  void dispose() {
+    _stopAutoRefresh();
+    super.dispose();
   }
 
   @override
@@ -31,25 +74,33 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final l10n = AppLocalizations.of(context);
     final lang = context.watch<AppState>().locale.languageCode;
     final customerState = context.watch<CustomerState>();
+    final isInitialEmptyLoad = customerState.isLoadingOrders &&
+        customerState.activeOrders.isEmpty &&
+        customerState.historyOrders.isEmpty;
 
     return DefaultTabController(
       length: 2,
       child: Column(
         children: [
-          TabBar(
-            tabs: [
-              Tab(
-                key: const Key('orders_active_tab'),
-                text: l10n.activeOrdersTab,
-              ),
-              Tab(
-                key: const Key('orders_history_tab'),
-                text: l10n.orderHistoryTab,
-              ),
-            ],
+          Material(
+            key: const Key('orders_tabbar_surface'),
+            color: Theme.of(context).appBarTheme.backgroundColor ??
+                Theme.of(context).colorScheme.primary,
+            child: TabBar(
+              tabs: [
+                Tab(
+                  key: const Key('orders_active_tab'),
+                  text: l10n.activeOrdersTab,
+                ),
+                Tab(
+                  key: const Key('orders_history_tab'),
+                  text: l10n.orderHistoryTab,
+                ),
+              ],
+            ),
           ),
           Expanded(
-            child: customerState.isLoadingOrders
+            child: isInitialEmptyLoad
                 ? SkeletonList(
                     itemBuilder: (_, _) => const OrderCardSkeleton(),
                   )

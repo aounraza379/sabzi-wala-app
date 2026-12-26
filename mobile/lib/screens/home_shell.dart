@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/seller.dart';
 import '../state/app_state.dart';
+import '../state/customer_state.dart';
 import '../state/notification_state.dart';
+import '../state/seller_state.dart';
 import '../widgets/brand_background.dart';
 import '../widgets/produce_image.dart';
 import 'customer_shell.dart';
@@ -284,6 +289,9 @@ class _AppDrawer extends StatelessWidget {
                   context
                       .read<NotificationState>()
                       .setTargetRole('customer', refresh: true);
+                  final customerState = context.read<CustomerState>();
+                  unawaited(customerState.loadCart(silent: true));
+                  unawaited(customerState.loadOrders(silent: true));
                   Navigator.of(context).pop();
                 },
               ),
@@ -297,6 +305,16 @@ class _AppDrawer extends StatelessWidget {
                   context
                       .read<NotificationState>()
                       .setTargetRole('seller', refresh: true);
+                  if (appState.sellerStatus == SellerStatus.verifiedActive) {
+                    final sellerState = context.read<SellerState>();
+                    unawaited(
+                      sellerState.loadOrders(
+                        SellerOrderTab.newOrders,
+                        silent: true,
+                      ),
+                    );
+                    unawaited(sellerState.loadCatalogue(silent: true));
+                  }
                   Navigator.of(context).pop();
                 },
               ),

@@ -268,6 +268,29 @@ class OrderSummary {
       updatedAt: parseDateTime(json['updated_at']),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'order_number': orderNumber,
+        'seller_id': sellerId,
+        'shop_name_en': shopNameEn,
+        'shop_name_ur': shopNameUr,
+        'order_status': orderStatus,
+        'payment_status': paymentStatus,
+        'delivery_status': deliveryStatus,
+        'fulfilment_type': fulfilmentType,
+        'schedule_type': scheduleType,
+        'items_subtotal_pkr': itemsSubtotalPkr,
+        'delivery_fee_pkr': deliveryFeePkr,
+        'platform_fee_pkr': platformFeePkr,
+        'total_cod_due_pkr': totalCodDuePkr,
+        'item_count': itemCount,
+        'complaint_open': complaintOpen,
+        'contact_phone': contactPhone,
+        'phone_masked': phoneMasked,
+        'created_at': createdAt.toUtc().toIso8601String(),
+        'updated_at': updatedAt.toUtc().toIso8601String(),
+      };
 }
 
 class OrderDetail {

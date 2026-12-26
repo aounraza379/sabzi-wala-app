@@ -1083,4 +1083,57 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get buyerTrustPickupOnly => 'صرف پک اپ خریدار';
+
+  @override
+  String get codTrustCardTitle => 'کیش آن ڈلیوری اعتماد اور حد';
+
+  @override
+  String get codTrustTierNew => 'نیا';
+
+  @override
+  String get codTrustTierTrusted => 'قابل اعتماد';
+
+  @override
+  String get codTrustTierWatchlist => 'واچ لسٹ';
+
+  @override
+  String get codTrustTierPickupOnly => 'صرف پک اپ';
+
+  @override
+  String get codTrustCompletedOrdersLabel => 'مکمل آرڈرز';
+
+  @override
+  String get codTrustStrikesLabel => '30 دن کے اسٹرائیکس';
+
+  @override
+  String get codTrustLimitLabel => 'COD آرڈر کی حد';
+
+  @override
+  String codLimitPillLabel(String limit) {
+    return 'COD حد: $limit';
+  }
+
+  @override
+  String get codConfirmDialogTitle => 'کیش آن ڈلیوری آرڈر کی تصدیق کریں';
+
+  @override
+  String codConfirmTotalEn(String total) {
+    return 'Order total: $total (Cash on Delivery)';
+  }
+
+  @override
+  String get codConfirmPolicyEn =>
+      'Fresh produce is packed on demand. Refusing COD at the doorstep adds a strike: 2 strikes = Pickup Only, 3 strikes = 7-day restriction.';
+
+  @override
+  String codConfirmTotalUr(String total) {
+    return 'آرڈر کا کل: $total (کیش آن ڈلیوری)';
+  }
+
+  @override
+  String get codConfirmPolicyUr =>
+      'تازہ سبزیاں آرڈر پر پیک کی جاتی ہیں۔ دروازے پر کیش آن ڈلیوری سے انکار پر اسٹرائیک لگتا ہے: 2 اسٹرائیکس = صرف پک اپ، 3 اسٹرائیکس = 7 دن کی پابندی۔';
+
+  @override
+  String get codConfirmButton => 'آرڈر کی تصدیق کریں';
 }

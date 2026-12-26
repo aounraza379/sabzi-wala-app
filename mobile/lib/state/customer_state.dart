@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
@@ -14,11 +16,18 @@ class CustomerState extends ChangeNotifier {
     required this._apiClient,
     this._isAuthenticated = false,
     LocalCacheService? cacheService,
+    this.cartDebounceDuration = const Duration(milliseconds: 400),
   }) : _cacheService = cacheService ?? const LocalCacheService();
 
   final ApiClient _apiClient;
   final LocalCacheService _cacheService;
+  final Duration cartDebounceDuration;
   bool _isAuthenticated;
+
+  final Map<String, Timer> _cartDebounceTimers = {};
+  final Map<String, int> _cartOpSeq = {};
+  final Map<String, _PendingCartSync> _pendingCartSyncs = {};
+  final Map<String, Future<bool>> _inFlightCartSyncs = {};
 
   // Location & fulfilment
   List<City> _cities = const [];
@@ -87,6 +96,20 @@ class CustomerState extends ChangeNotifier {
   int get cartBadgeCount =>
       _isAuthenticated ? (_serverCart?.items.length ?? 0) : _guestItems.length;
 
+  double quantityInCart(String listingId) {
+    if (!_isAuthenticated) {
+      for (final item in _guestItems) {
+        if (item.listingId == listingId) return item.quantity;
+      }
+      return 0;
+    }
+    final items = _serverCart?.items ?? const <CartItem>[];
+    for (final item in items) {
+      if (item.listingId == listingId) return item.quantity;
+    }
+    return 0;
+  }
+
   double get guestSubtotalPkr =>
       _guestItems.fold(0.0, (sum, item) => sum + item.lineTotalPkr);
 
@@ -116,6 +139,7 @@ class CustomerState extends ChangeNotifier {
     if (_isAuthenticated == value) return;
     _isAuthenticated = value;
     if (!value) {
+      _cancelAllCartDebounceTimers(resetSequences: true);
       _serverCart = null;
       _addresses = const [];
       _selectedAddressId = null;
@@ -125,6 +149,142 @@ class CustomerState extends ChangeNotifier {
       _pendingConflict = null;
     }
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _cancelAllCartDebounceTimers(resetSequences: true);
+    super.dispose();
+  }
+
+  void _cancelCartDebounceFor(String listingId, {bool completeWith = true}) {
+    _cartDebounceTimers.remove(listingId)?.cancel();
+    final pending = _pendingCartSyncs.remove(listingId);
+    if (pending != null && !pending.completer.isCompleted) {
+      pending.completer.complete(completeWith);
+    }
+  }
+
+  void _cancelAllCartDebounceTimers({bool resetSequences = false}) {
+    for (final timer in _cartDebounceTimers.values) {
+      timer.cancel();
+    }
+    _cartDebounceTimers.clear();
+    for (final pending in _pendingCartSyncs.values) {
+      if (!pending.completer.isCompleted) {
+        pending.completer.complete(false);
+      }
+    }
+    _pendingCartSyncs.clear();
+    if (resetSequences) {
+      _cartOpSeq.clear();
+    } else {
+      for (final key in _cartOpSeq.keys.toList()) {
+        _cartOpSeq[key] = (_cartOpSeq[key] ?? 0) + 1;
+      }
+    }
+  }
+
+  Future<bool> _scheduleDebouncedCartSync({
+    required String listingId,
+    required double quantity,
+    required String fulfilmentType,
+    required Cart? previousCart,
+  }) {
+    final seq = (_cartOpSeq[listingId] ?? 0) + 1;
+    _cartOpSeq[listingId] = seq;
+
+    final existingPending = _pendingCartSyncs.remove(listingId);
+    final rollbackCart = existingPending?.rollbackCart ?? previousCart;
+    _cartDebounceTimers.remove(listingId)?.cancel();
+    if (existingPending != null && !existingPending.completer.isCompleted) {
+      existingPending.completer.complete(true);
+    }
+
+    final completer = Completer<bool>();
+    _pendingCartSyncs[listingId] = _PendingCartSync(
+      listingId: listingId,
+      quantity: quantity,
+      seq: seq,
+      fulfilmentType: fulfilmentType,
+      rollbackCart: rollbackCart,
+      completer: completer,
+    );
+
+    _cartDebounceTimers[listingId] = Timer(
+      cartDebounceDuration,
+      () => unawaited(_executePendingCartSync(listingId)),
+    );
+
+    return completer.future;
+  }
+
+  Future<bool> _executePendingCartSync(String listingId) async {
+    _cartDebounceTimers.remove(listingId)?.cancel();
+    final pending = _pendingCartSyncs.remove(listingId);
+    if (pending == null) return true;
+    if (!_isAuthenticated) {
+      if (!pending.completer.isCompleted) {
+        pending.completer.complete(false);
+      }
+      return false;
+    }
+
+    final future = _runDebouncedUpsert(pending);
+    _inFlightCartSyncs[listingId] = future;
+    final ok = await future;
+    if (identical(_inFlightCartSyncs[listingId], future)) {
+      _inFlightCartSyncs.remove(listingId);
+    }
+    if (!pending.completer.isCompleted) {
+      pending.completer.complete(ok);
+    }
+    return ok;
+  }
+
+  Future<bool> _runDebouncedUpsert(_PendingCartSync pending) async {
+    try {
+      final updated = await _apiClient.upsertCartItem(
+        listingId: pending.listingId,
+        quantity: pending.quantity,
+        fulfilmentType: pending.fulfilmentType,
+      );
+      if (!_isAuthenticated || _cartOpSeq[pending.listingId] != pending.seq) {
+        return true;
+      }
+      _serverCart = updated;
+      _pendingConflict = null;
+      notifyListeners();
+      return true;
+    } on ApiError catch (err) {
+      if (!_isAuthenticated || _cartOpSeq[pending.listingId] != pending.seq) {
+        return false;
+      }
+      _serverCart = pending.rollbackCart;
+      _errorMessage = _mapApiError(err);
+      notifyListeners();
+      return false;
+    } catch (_) {
+      if (!_isAuthenticated || _cartOpSeq[pending.listingId] != pending.seq) {
+        return false;
+      }
+      _serverCart = pending.rollbackCart;
+      _errorMessage = 'Could not update cart. Please try again.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Flushes all pending debounced cart edits and awaits any in-flight syncs.
+  Future<void> flushPendingCartUpdates() async {
+    final pendingIds = _pendingCartSyncs.keys.toList(growable: false);
+    if (pendingIds.isNotEmpty) {
+      await Future.wait(pendingIds.map(_executePendingCartSync));
+    }
+    final inFlight = _inFlightCartSyncs.values.toList(growable: false);
+    if (inFlight.isNotEmpty) {
+      await Future.wait(inFlight);
+    }
   }
 
   String _mapApiError(ApiError err) {
@@ -467,17 +627,25 @@ class CustomerState extends ChangeNotifier {
   // Cart (Guest + Authenticated)
   // ---------------------------------------------------------------------------
 
-  Future<void> loadCart({String? addressId}) async {
+  Future<void> loadCart({String? addressId, bool silent = false}) async {
     if (!_isAuthenticated) return;
-    _isLoadingCart = true;
-    _errorMessage = null;
-    notifyListeners();
+    if (!silent && _serverCart == null) {
+      _isLoadingCart = true;
+      _errorMessage = null;
+      notifyListeners();
+    } else if (!silent) {
+      _errorMessage = null;
+    }
     try {
       _serverCart = await _apiClient.getCart(
         addressId: addressId ?? _selectedAddressId,
       );
     } on ApiError catch (err) {
-      _errorMessage = _mapApiError(err);
+      if (!silent) {
+        _errorMessage = _mapApiError(err);
+      }
+    } catch (_) {
+      // Ignore transient errors on silent background preload.
     } finally {
       _isLoadingCart = false;
       notifyListeners();
@@ -569,7 +737,14 @@ class CustomerState extends ChangeNotifier {
         );
       }
       _serverCart = _recalculateOptimisticCart(previousCart, nextItems);
+      _pendingConflict = null;
       notifyListeners();
+      return _scheduleDebouncedCartSync(
+        listingId: listing.id,
+        quantity: quantity,
+        fulfilmentType: previousCart.fulfilmentType ?? _fulfilmentType,
+        previousCart: previousCart,
+      );
     } else {
       _isLoadingCart = true;
       notifyListeners();
@@ -694,30 +869,24 @@ class CustomerState extends ChangeNotifier {
       _serverCart = _recalculateOptimisticCart(previousCart, nextItems);
       notifyListeners();
     }
-    try {
-      _serverCart = await _apiClient.upsertCartItem(
-        listingId: listingId,
-        quantity: quantity,
-        fulfilmentType: previousCart?.fulfilmentType ?? _fulfilmentType,
-      );
-    } on ApiError catch (err) {
-      _serverCart = previousCart;
-      _errorMessage = _mapApiError(err);
-    } catch (_) {
-      _serverCart = previousCart;
-      _errorMessage = 'Could not update cart. Please try again.';
-    } finally {
-      notifyListeners();
-    }
+    await _scheduleDebouncedCartSync(
+      listingId: listingId,
+      quantity: quantity,
+      fulfilmentType: previousCart?.fulfilmentType ?? _fulfilmentType,
+      previousCart: previousCart,
+    );
   }
 
   Future<void> removeCartItem(String listingId) async {
+    _cancelCartDebounceFor(listingId);
     if (!_isAuthenticated) {
       _guestItems.removeWhere((i) => i.listingId == listingId);
       notifyListeners();
       return;
     }
 
+    final seq = (_cartOpSeq[listingId] ?? 0) + 1;
+    _cartOpSeq[listingId] = seq;
     final previousCart = _serverCart;
     _errorMessage = null;
     if (previousCart != null) {
@@ -727,19 +896,27 @@ class CustomerState extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      _serverCart = await _apiClient.removeCartItem(listingId);
+      final updated = await _apiClient.removeCartItem(listingId);
+      if (_isAuthenticated && _cartOpSeq[listingId] == seq) {
+        _serverCart = updated;
+      }
     } on ApiError catch (err) {
-      _serverCart = previousCart;
-      _errorMessage = _mapApiError(err);
+      if (_isAuthenticated && _cartOpSeq[listingId] == seq) {
+        _serverCart = previousCart;
+        _errorMessage = _mapApiError(err);
+      }
     } catch (_) {
-      _serverCart = previousCart;
-      _errorMessage = 'Could not update cart. Please try again.';
+      if (_isAuthenticated && _cartOpSeq[listingId] == seq) {
+        _serverCart = previousCart;
+        _errorMessage = 'Could not update cart. Please try again.';
+      }
     } finally {
       notifyListeners();
     }
   }
 
   Future<void> clearCart() async {
+    _cancelAllCartDebounceTimers();
     if (!_isAuthenticated) {
       _guestItems.clear();
       notifyListeners();
@@ -922,6 +1099,7 @@ class CustomerState extends ChangeNotifier {
     String? deliveryAddressId,
     required String idempotencyKey,
   }) async {
+    await flushPendingCartUpdates();
     final cart = _serverCart;
     if (cart == null || cart.seller == null || cart.items.isEmpty) {
       return null;
@@ -968,11 +1146,28 @@ class CustomerState extends ChangeNotifier {
   // Orders
   // ---------------------------------------------------------------------------
 
-  Future<void> loadOrders() async {
+  Future<void> loadOrders({bool silent = false}) async {
     if (!_isAuthenticated) return;
-    _isLoadingOrders = true;
-    _errorMessage = null;
-    notifyListeners();
+
+    if (_activeOrders.isEmpty && _historyOrders.isEmpty) {
+      final cached = await _cacheService.loadCustomerOrders();
+      if (cached != null &&
+          (cached.active.isNotEmpty || cached.history.isNotEmpty)) {
+        _activeOrders = cached.active;
+        _historyOrders = cached.history;
+        notifyListeners();
+      }
+    }
+
+    final hasData = _activeOrders.isNotEmpty || _historyOrders.isNotEmpty;
+    if (!silent && !hasData) {
+      _isLoadingOrders = true;
+      _errorMessage = null;
+      notifyListeners();
+    } else if (!silent) {
+      _errorMessage = null;
+    }
+
     try {
       final results = await Future.wait([
         _apiClient.getOrders(statusGroup: 'active'),
@@ -980,8 +1175,16 @@ class CustomerState extends ChangeNotifier {
       ]);
       _activeOrders = results[0];
       _historyOrders = results[1];
+      await _cacheService.saveCustomerOrders(
+        active: _activeOrders,
+        history: _historyOrders,
+      );
     } on ApiError catch (err) {
-      _errorMessage = _mapApiError(err);
+      if (!silent) {
+        _errorMessage = _mapApiError(err);
+      }
+    } catch (_) {
+      // Ignore transient errors during silent background refresh.
     } finally {
       _isLoadingOrders = false;
       notifyListeners();
@@ -1055,4 +1258,22 @@ class CustomerState extends ChangeNotifier {
       return null;
     }
   }
+}
+
+class _PendingCartSync {
+  const _PendingCartSync({
+    required this.listingId,
+    required this.quantity,
+    required this.seq,
+    required this.fulfilmentType,
+    required this.rollbackCart,
+    required this.completer,
+  });
+
+  final String listingId;
+  final double quantity;
+  final int seq;
+  final String fulfilmentType;
+  final Cart? rollbackCart;
+  final Completer<bool> completer;
 }

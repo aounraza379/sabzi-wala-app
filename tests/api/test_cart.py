@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.cart import get_utc_now
 from app.core.db import get_db
+from app.core.rate_limit import RATE_LIMIT_CART_WRITE
 from app.main import create_app
 from tests.api.conftest import LocalES256Keys, make_mock_jwks_client
 
@@ -683,3 +684,34 @@ async def test_cart_merge_dedup_clamp_skip_and_conflict(
         assert r.status_code == 200
         assert r.json()["cart"]["seller"]["id"] == str(sid_b)
         assert r.json()["cart"]["fulfilment_type"] == "PICKUP"
+
+
+@pytest.mark.asyncio
+async def test_cart_write_rate_limit_allows_burst_edits(
+    db_rollback_session: AsyncSession,
+    local_es256_keys: LocalES256Keys,
+) -> None:
+    assert RATE_LIMIT_CART_WRITE == "120/minute"
+
+    city_id, areas = await _get_fsd_city_and_areas(db_rollback_session)
+    cust_uid = await _seed_user(db_rollback_session, roles=("customer",))
+    _, _, lid = await _seed_seller_with_listing(
+        db_rollback_session,
+        city_id=city_id,
+        area_id=areas[0],
+        stock_mode="NUMERICAL",
+        stock_qty=Decimal("50.000"),
+    )
+    h_cust = {"Authorization": f"Bearer {local_es256_keys.mint_token(sub=str(cust_uid))}"}
+    app = _build_app(db_rollback_session, local_es256_keys)
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        for step in range(1, 26):
+            qty = f"{(step % 5) + 1}.000"
+            r = await client.put(
+                "/api/v1/cart/items",
+                headers=h_cust,
+                json={"listing_id": str(lid), "quantity": qty},
+            )
+            assert r.status_code == 200, f"Step {step} returned {r.status_code}: {r.text}"
+            assert Decimal(r.json()["items"][0]["quantity"]) == Decimal(qty)

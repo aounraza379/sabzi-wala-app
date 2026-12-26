@@ -2113,6 +2113,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pickup-Only Buyer'**
   String get buyerTrustPickupOnly;
+
+  /// No description provided for @codTrustCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'COD Trust & Limit'**
+  String get codTrustCardTitle;
+
+  /// No description provided for @codTrustTierNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get codTrustTierNew;
+
+  /// No description provided for @codTrustTierTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted'**
+  String get codTrustTierTrusted;
+
+  /// No description provided for @codTrustTierWatchlist.
+  ///
+  /// In en, this message translates to:
+  /// **'Watchlist'**
+  String get codTrustTierWatchlist;
+
+  /// No description provided for @codTrustTierPickupOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup Only'**
+  String get codTrustTierPickupOnly;
+
+  /// No description provided for @codTrustCompletedOrdersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed orders'**
+  String get codTrustCompletedOrdersLabel;
+
+  /// No description provided for @codTrustStrikesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'30-day strikes'**
+  String get codTrustStrikesLabel;
+
+  /// No description provided for @codTrustLimitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'COD order limit'**
+  String get codTrustLimitLabel;
+
+  /// No description provided for @codLimitPillLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'COD Limit: {limit}'**
+  String codLimitPillLabel(String limit);
+
+  /// No description provided for @codConfirmDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm COD Order'**
+  String get codConfirmDialogTitle;
+
+  /// No description provided for @codConfirmTotalEn.
+  ///
+  /// In en, this message translates to:
+  /// **'Order total: {total} (Cash on Delivery)'**
+  String codConfirmTotalEn(String total);
+
+  /// No description provided for @codConfirmPolicyEn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fresh produce is packed on demand. Refusing COD at the doorstep adds a strike: 2 strikes = Pickup Only, 3 strikes = 7-day restriction.'**
+  String get codConfirmPolicyEn;
+
+  /// No description provided for @codConfirmTotalUr.
+  ///
+  /// In en, this message translates to:
+  /// **'آرڈر کا کل: {total} (کیش آن ڈلیوری)'**
+  String codConfirmTotalUr(String total);
+
+  /// No description provided for @codConfirmPolicyUr.
+  ///
+  /// In en, this message translates to:
+  /// **'تازہ سبزیاں آرڈر پر پیک کی جاتی ہیں۔ دروازے پر کیش آن ڈلیوری سے انکار پر اسٹرائیک لگتا ہے: 2 اسٹرائیکس = صرف پک اپ، 3 اسٹرائیکس = 7 دن کی پابندی۔'**
+  String get codConfirmPolicyUr;
+
+  /// No description provided for @codConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Order'**
+  String get codConfirmButton;
 }
 
 class _AppLocalizationsDelegate

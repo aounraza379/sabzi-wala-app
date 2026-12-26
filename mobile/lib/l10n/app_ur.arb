@@ -335,5 +335,20 @@
   "buyerTrustTrusted": "قابل اعتماد خریدار • {orders} آرڈرز",
   "buyerTrustNew": "نیا خریدار — تصدیق کے لیے کال کریں",
   "buyerTrustWatchlist": "{strikes} حالیہ انکار",
-  "buyerTrustPickupOnly": "صرف پک اپ خریدار"
+  "buyerTrustPickupOnly": "صرف پک اپ خریدار",
+  "codTrustCardTitle": "کیش آن ڈلیوری اعتماد اور حد",
+  "codTrustTierNew": "نیا",
+  "codTrustTierTrusted": "قابل اعتماد",
+  "codTrustTierWatchlist": "واچ لسٹ",
+  "codTrustTierPickupOnly": "صرف پک اپ",
+  "codTrustCompletedOrdersLabel": "مکمل آرڈرز",
+  "codTrustStrikesLabel": "30 دن کے اسٹرائیکس",
+  "codTrustLimitLabel": "COD آرڈر کی حد",
+  "codLimitPillLabel": "COD حد: {limit}",
+  "codConfirmDialogTitle": "کیش آن ڈلیوری آرڈر کی تصدیق کریں",
+  "codConfirmTotalEn": "Order total: {total} (Cash on Delivery)",
+  "codConfirmPolicyEn": "Fresh produce is packed on demand. Refusing COD at the doorstep adds a strike: 2 strikes = Pickup Only, 3 strikes = 7-day restriction.",
+  "codConfirmTotalUr": "آرڈر کا کل: {total} (کیش آن ڈلیوری)",
+  "codConfirmPolicyUr": "تازہ سبزیاں آرڈر پر پیک کی جاتی ہیں۔ دروازے پر کیش آن ڈلیوری سے انکار پر اسٹرائیک لگتا ہے: 2 اسٹرائیکس = صرف پک اپ، 3 اسٹرائیکس = 7 دن کی پابندی۔",
+  "codConfirmButton": "آرڈر کی تصدیق کریں"
 }

@@ -9,6 +9,7 @@ from app.core.config import get_settings
 
 RATE_LIMIT_GUEST_DISCOVERY = "60/minute"
 RATE_LIMIT_AUTH_ACCOUNT = "20/minute"
+RATE_LIMIT_CART_WRITE = "120/minute"
 RATE_LIMIT_ORDER_CREATE = "10/minute"
 RATE_LIMIT_SIGNED_UPLOAD = "20/minute"
 

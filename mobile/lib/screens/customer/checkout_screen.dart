@@ -450,6 +450,68 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    final formattedTotal =
+        formatPkr(cart?.estimatedTotalPkr ?? 0.0);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('cod_confirm_dialog'),
+        title: Text(l10n.codConfirmDialogTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.codConfirmTotalEn(formattedTotal),
+                style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.codConfirmPolicyEn,
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const Divider(height: 20),
+              Directionality(
+                textDirection: TextDirection.rtl,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.codConfirmTotalUr(formattedTotal),
+                      style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.codConfirmPolicyUr,
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('cod_confirm_cancel_button'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancelButton),
+          ),
+          FilledButton(
+            key: const Key('cod_confirm_submit_button'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.codConfirmButton),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     final order = await customerState.placeOrder(
       contactPhone: _phoneController.text.trim(),
       unavailablePref: _unavailablePref,
@@ -748,6 +810,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 label: l10n.estimatedTotalLabel,
                 value: formatPkr(cart.estimatedTotalPkr),
                 bold: true,
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Chip(
+                  key: const Key('cod_limit_pill'),
+                  avatar: const Icon(Icons.verified_user_outlined, size: 16),
+                  label: Text(
+                    l10n.codLimitPillLabel(formatPkr(codTrust.maxCodPkr)),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
             ],
             const SizedBox(height: 20),

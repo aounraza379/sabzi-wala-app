@@ -6,6 +6,7 @@ import '../core/api_client.dart';
 import '../core/api_error.dart';
 import '../models/discovery.dart';
 import '../models/seller.dart';
+import '../services/local_cache_service.dart';
 
 /// Manages Seller Mode state: onboarding, verification docs, shop setup,
 /// catalogue/stock, and 5-tab order fulfilment + COD handover.
@@ -13,9 +14,11 @@ class SellerState extends ChangeNotifier {
   SellerState({
     required this._apiClient,
     this._isAuthenticated = false,
-  });
+    LocalCacheService? cacheService,
+  }) : _cacheService = cacheService ?? const LocalCacheService();
 
   final ApiClient _apiClient;
+  final LocalCacheService _cacheService;
   bool _isAuthenticated;
 
   bool _isBusy = false;
@@ -436,11 +439,27 @@ class SellerState extends ChangeNotifier {
   // Catalogue & Stock
   // ---------------------------------------------------------------------------
 
-  Future<void> loadCatalogue() async {
-    _isLoadingCatalogue = true;
-    _errorMessage = null;
-    _errorCode = null;
-    notifyListeners();
+  Future<void> loadCatalogue({bool silent = false}) async {
+    if (_categories.isEmpty && _listings.isEmpty) {
+      final cached = await _cacheService.loadSellerCatalogue();
+      if (cached != null &&
+          (cached.categories.isNotEmpty || cached.listings.isNotEmpty)) {
+        _categories = cached.categories;
+        _listings = cached.listings;
+        notifyListeners();
+      }
+    }
+
+    final hasData = _categories.isNotEmpty || _listings.isNotEmpty;
+    if (!silent && !hasData) {
+      _isLoadingCatalogue = true;
+      _errorMessage = null;
+      _errorCode = null;
+      notifyListeners();
+    } else if (!silent) {
+      _errorMessage = null;
+      _errorCode = null;
+    }
 
     try {
       final results = await Future.wait([
@@ -449,8 +468,14 @@ class SellerState extends ChangeNotifier {
       ]);
       _categories = results[0] as List<SellerCategory>;
       _listings = results[1] as List<SellerListing>;
+      await _cacheService.saveSellerCatalogue(
+        categories: _categories,
+        listings: _listings,
+      );
     } catch (err) {
-      _captureError(err);
+      if (!silent) {
+        _captureError(err);
+      }
     } finally {
       _isLoadingCatalogue = false;
       notifyListeners();
@@ -724,17 +749,35 @@ class SellerState extends ChangeNotifier {
   // Seller Orders & Fulfilment
   // ---------------------------------------------------------------------------
 
-  Future<void> loadOrders(SellerOrderTab tab) async {
-    _isLoadingOrders = true;
-    _errorMessage = null;
-    _errorCode = null;
-    notifyListeners();
+  Future<void> loadOrders(SellerOrderTab tab, {bool silent = false}) async {
+    final existing = _ordersByTab[tab];
+    if (existing == null || existing.isEmpty) {
+      final cached = await _cacheService.loadSellerOrders(tab);
+      if (cached != null && cached.isNotEmpty) {
+        _ordersByTab[tab] = cached;
+        notifyListeners();
+      }
+    }
+
+    final hasData = (_ordersByTab[tab] ?? const []).isNotEmpty;
+    if (!silent && !hasData) {
+      _isLoadingOrders = true;
+      _errorMessage = null;
+      _errorCode = null;
+      notifyListeners();
+    } else if (!silent) {
+      _errorMessage = null;
+      _errorCode = null;
+    }
 
     try {
       final items = await _apiClient.getSellerOrders(tab: tab);
       _ordersByTab[tab] = items;
+      await _cacheService.saveSellerOrders(tab, items);
     } catch (err) {
-      _captureError(err);
+      if (!silent) {
+        _captureError(err);
+      }
     } finally {
       _isLoadingOrders = false;
       notifyListeners();

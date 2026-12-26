@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/validators.dart';
 import '../l10n/app_localizations.dart';
+import '../models/json_helpers.dart';
 import '../state/app_state.dart';
 import '../state/customer_state.dart';
 import '../widgets/brand_background.dart';
@@ -194,6 +195,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
+          if (hasCustomerRole && authMe != null) ...[
+            const SizedBox(height: 16),
+            _CodTrustCard(codTrust: authMe.codTrust),
+          ],
           if (hasCustomerRole) ...[
             const SizedBox(height: 16),
             Card(
@@ -329,6 +334,142 @@ class _FaqEntry extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(answer),
+      ],
+    );
+  }
+}
+
+class _CodTrustCard extends StatelessWidget {
+  const _CodTrustCard({required this.codTrust});
+
+  final CodTrustSummary codTrust;
+
+  String _tierLabel(AppLocalizations l10n, String tier) {
+    switch (tier) {
+      case 'TRUSTED':
+        return l10n.codTrustTierTrusted;
+      case 'WATCHLIST':
+        return l10n.codTrustTierWatchlist;
+      case 'PICKUP_ONLY':
+        return l10n.codTrustTierPickupOnly;
+      case 'NEW':
+      default:
+        return l10n.codTrustTierNew;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final Color badgeBg;
+    final Color badgeFg;
+    switch (codTrust.tier) {
+      case 'TRUSTED':
+        badgeBg = colorScheme.primaryContainer;
+        badgeFg = colorScheme.onPrimaryContainer;
+        break;
+      case 'WATCHLIST':
+        badgeBg = colorScheme.tertiaryContainer;
+        badgeFg = colorScheme.onTertiaryContainer;
+        break;
+      case 'PICKUP_ONLY':
+        badgeBg = colorScheme.errorContainer;
+        badgeFg = colorScheme.onErrorContainer;
+        break;
+      case 'NEW':
+      default:
+        badgeBg = colorScheme.secondaryContainer;
+        badgeFg = colorScheme.onSecondaryContainer;
+        break;
+    }
+
+    return Card(
+      key: const Key('profile_cod_trust_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  l10n.codTrustCardTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Container(
+                  key: const Key('profile_cod_trust_tier_badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    _tierLabel(l10n, codTrust.tier),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: badgeFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _TrustMetricRow(
+              label: l10n.codTrustCompletedOrdersLabel,
+              value: '${codTrust.completedOrders}',
+            ),
+            const SizedBox(height: 6),
+            _TrustMetricRow(
+              label: l10n.codTrustStrikesLabel,
+              value: '${codTrust.verifiedRefusals30d} / 3',
+            ),
+            const SizedBox(height: 6),
+            _TrustMetricRow(
+              label: l10n.codTrustLimitLabel,
+              value: formatPkr(codTrust.maxCodPkr),
+              bold: true,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TrustMetricRow extends StatelessWidget {
+  const _TrustMetricRow({
+    required this.label,
+    required this.value,
+    this.bold = false,
+  });
+
+  final String label;
+  final String value;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    final valueStyle = bold
+        ? Theme.of(context)
+            .textTheme
+            .bodyMedium
+            ?.copyWith(fontWeight: FontWeight.bold)
+        : Theme.of(context).textTheme.bodyMedium;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
+        Text(value, style: valueStyle),
       ],
     );
   }

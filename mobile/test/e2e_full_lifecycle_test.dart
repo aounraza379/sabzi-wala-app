@@ -782,6 +782,9 @@ void main() {
         await tester.pumpAndSettle();
 
         await _tapScrollable(tester, find.byKey(const Key('place_order_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('cod_confirm_dialog')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('cod_confirm_submit_button')));
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
 

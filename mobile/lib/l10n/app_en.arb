@@ -439,5 +439,41 @@
       }
     }
   },
-  "buyerTrustPickupOnly": "Pickup-Only Buyer"
+  "buyerTrustPickupOnly": "Pickup-Only Buyer",
+  "codTrustCardTitle": "COD Trust & Limit",
+  "codTrustTierNew": "New",
+  "codTrustTierTrusted": "Trusted",
+  "codTrustTierWatchlist": "Watchlist",
+  "codTrustTierPickupOnly": "Pickup Only",
+  "codTrustCompletedOrdersLabel": "Completed orders",
+  "codTrustStrikesLabel": "30-day strikes",
+  "codTrustLimitLabel": "COD order limit",
+  "codLimitPillLabel": "COD Limit: {limit}",
+  "@codLimitPillLabel": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "codConfirmDialogTitle": "Confirm COD Order",
+  "codConfirmTotalEn": "Order total: {total} (Cash on Delivery)",
+  "@codConfirmTotalEn": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "codConfirmPolicyEn": "Fresh produce is packed on demand. Refusing COD at the doorstep adds a strike: 2 strikes = Pickup Only, 3 strikes = 7-day restriction.",
+  "codConfirmTotalUr": "آرڈر کا کل: {total} (کیش آن ڈلیوری)",
+  "@codConfirmTotalUr": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "codConfirmPolicyUr": "تازہ سبزیاں آرڈر پر پیک کی جاتی ہیں۔ دروازے پر کیش آن ڈلیوری سے انکار پر اسٹرائیک لگتا ہے: 2 اسٹرائیکس = صرف پک اپ، 3 اسٹرائیکس = 7 دن کی پابندی۔",
+  "codConfirmButton": "Confirm Order"
 }

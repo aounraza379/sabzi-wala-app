@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/discovery.dart';
+import '../models/order.dart';
+import '../models/seller.dart';
 
 /// Test-safe stale-while-revalidate cache backed by [SharedPreferences].
 ///
@@ -18,11 +20,21 @@ class LocalCacheService {
   static const String _citiesKey = 'sw_cache_cities_v1';
   static const String _areasKeyPrefix = 'sw_cache_areas_v1_';
   static const String _shopsKeyPrefix = 'sw_cache_shops_v1_';
+  static const String _customerActiveOrdersKey =
+      'sw_cache_customer_orders_active_v1';
+  static const String _customerHistoryOrdersKey =
+      'sw_cache_customer_orders_history_v1';
+  static const String _sellerOrdersKeyPrefix = 'sw_cache_seller_orders_v1_';
+  static const String _sellerCategoriesKey = 'sw_cache_seller_categories_v1';
+  static const String _sellerListingsKey = 'sw_cache_seller_listings_v1';
 
   static bool get _isFlutterTest =>
       !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   static String areasCacheKey(String cityId) => '$_areasKeyPrefix$cityId';
+
+  static String sellerOrdersCacheKey(SellerOrderTab tab) =>
+      '$_sellerOrdersKeyPrefix${tab.apiValue}';
 
   static String shopsCacheKey({
     required String cityId,
@@ -177,6 +189,123 @@ class LocalCacheService {
       return raw.map(ShopSummary.fromJson).toList(growable: false);
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<void> saveCustomerOrders({
+    required List<OrderSummary> active,
+    required List<OrderSummary> history,
+  }) async {
+    await Future.wait([
+      _writeList(
+        _customerActiveOrdersKey,
+        active.map((o) => o.toJson()).toList(growable: false),
+      ),
+      _writeList(
+        _customerHistoryOrdersKey,
+        history.map((o) => o.toJson()).toList(growable: false),
+      ),
+    ]);
+  }
+
+  Future<({List<OrderSummary> active, List<OrderSummary> history})?>
+      loadCustomerOrders() async {
+    final results = await Future.wait([
+      _readList(_customerActiveOrdersKey),
+      _readList(_customerHistoryOrdersKey),
+    ]);
+    final activeRaw = results[0];
+    final historyRaw = results[1];
+    if (activeRaw == null && historyRaw == null) return null;
+    try {
+      return (
+        active: (activeRaw ?? const [])
+            .map(OrderSummary.fromJson)
+            .toList(growable: false),
+        history: (historyRaw ?? const [])
+            .map(OrderSummary.fromJson)
+            .toList(growable: false),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveSellerOrders(
+    SellerOrderTab tab,
+    List<SellerOrderSummary> orders,
+  ) async {
+    await _writeList(
+      sellerOrdersCacheKey(tab),
+      orders.map((o) => o.toJson()).toList(growable: false),
+    );
+  }
+
+  Future<List<SellerOrderSummary>?> loadSellerOrders(SellerOrderTab tab) async {
+    final raw = await _readList(sellerOrdersCacheKey(tab));
+    if (raw == null) return null;
+    try {
+      return raw.map(SellerOrderSummary.fromJson).toList(growable: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveSellerCatalogue({
+    required List<SellerCategory> categories,
+    required List<SellerListing> listings,
+  }) async {
+    await Future.wait([
+      _writeList(
+        _sellerCategoriesKey,
+        categories.map((c) => c.toJson()).toList(growable: false),
+      ),
+      _writeList(
+        _sellerListingsKey,
+        listings.map((l) => l.toJson()).toList(growable: false),
+      ),
+    ]);
+  }
+
+  Future<({List<SellerCategory> categories, List<SellerListing> listings})?>
+      loadSellerCatalogue() async {
+    final results = await Future.wait([
+      _readList(_sellerCategoriesKey),
+      _readList(_sellerListingsKey),
+    ]);
+    final catsRaw = results[0];
+    final listingsRaw = results[1];
+    if (catsRaw == null && listingsRaw == null) return null;
+    try {
+      return (
+        categories: (catsRaw ?? const [])
+            .map(SellerCategory.fromJson)
+            .toList(growable: false),
+        listings: (listingsRaw ?? const [])
+            .map(SellerListing.fromJson)
+            .toList(growable: false),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearUserCaches() async {
+    final prefs = await _prefs();
+    if (prefs == null) return;
+    try {
+      final keysToRemove = <String>[
+        _customerActiveOrdersKey,
+        _customerHistoryOrdersKey,
+        _sellerCategoriesKey,
+        _sellerListingsKey,
+        for (final tab in SellerOrderTab.values) sellerOrdersCacheKey(tab),
+      ];
+      for (final key in keysToRemove) {
+        await prefs.remove(key);
+      }
+    } catch (_) {
+      // Ignore cache clear errors.
     }
   }
 }

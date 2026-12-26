@@ -378,6 +378,16 @@ class SellerCategory {
       createdAt: parseDateTime(json['created_at']),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'seller_id': sellerId,
+        'name_en': nameEn,
+        'name_ur': nameUr,
+        'display_order': displayOrder,
+        'is_active': isActive,
+        'created_at': createdAt.toUtc().toIso8601String(),
+      };
 }
 
 class GlobalProduct {
@@ -532,6 +542,35 @@ class SellerListing {
       updatedAt: parseDateTime(json['updated_at']),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'seller_id': sellerId,
+        'global_product_id': globalProductId,
+        'acknowledged_global_version': acknowledgedGlobalVersion,
+        'global_current_version': globalCurrentVersion,
+        'has_newer_global_version': hasNewerGlobalVersion,
+        'seller_category_id': sellerCategoryId,
+        'marketplace_category_id': marketplaceCategoryId,
+        'title_en': titleEn,
+        'title_ur': titleUr,
+        'description_en': descriptionEn,
+        'description_ur': descriptionUr,
+        'image_path': imagePath,
+        'price_pkr': pricePkr,
+        'unit_type': unitType,
+        'custom_unit_label': customUnitLabel,
+        'normalized_base_unit': normalizedBaseUnit,
+        'normalized_unit_price_pkr': normalizedUnitPricePkr,
+        'stock_mode': stockMode,
+        'stock_qty': stockQty,
+        'seller_is_available': sellerIsAvailable,
+        'effective_is_available': effectiveIsAvailable,
+        'moderation_status': moderationStatus,
+        'moderation_reason': moderationReason,
+        'created_at': createdAt.toUtc().toIso8601String(),
+        'updated_at': updatedAt.toUtc().toIso8601String(),
+      };
 }
 
 class SellerListingWarning {
@@ -655,6 +694,30 @@ class SellerOrderSummary {
       updatedAt: parseDateTime(json['updated_at']),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'order_number': orderNumber,
+        'customer_id': customerId,
+        'customer_name': customerName,
+        'order_status': orderStatus,
+        'payment_status': paymentStatus,
+        'delivery_status': deliveryStatus,
+        'fulfilment_type': fulfilmentType,
+        'schedule_type': scheduleType,
+        'scheduled_slot_start': scheduledSlotStart?.toUtc().toIso8601String(),
+        'scheduled_slot_end': scheduledSlotEnd?.toUtc().toIso8601String(),
+        'items_subtotal_pkr': itemsSubtotalPkr,
+        'delivery_fee_pkr': deliveryFeePkr,
+        'platform_fee_pkr': platformFeePkr,
+        'total_cod_due_pkr': totalCodDuePkr,
+        'item_count': itemCount,
+        'complaint_open': complaintOpen,
+        'contact_phone': contactPhone,
+        'phone_masked': phoneMasked,
+        'created_at': createdAt.toUtc().toIso8601String(),
+        'updated_at': updatedAt.toUtc().toIso8601String(),
+      };
 }
 
 class StockMovementSummary {

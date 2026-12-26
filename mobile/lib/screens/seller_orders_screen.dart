@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +13,12 @@ import 'seller_order_detail_screen.dart';
 /// 5-tab Seller Order Queue (`new`, `preparing`, `dispatch_ready`, `completed`,
 /// `cancelled`) with pull-to-refresh.
 class SellerOrdersScreen extends StatefulWidget {
-  const SellerOrdersScreen({super.key});
+  const SellerOrdersScreen({
+    super.key,
+    this.isActive = true,
+  });
+
+  final bool isActive;
 
   @override
   State<SellerOrdersScreen> createState() => _SellerOrdersScreenState();
@@ -19,7 +26,9 @@ class SellerOrdersScreen extends StatefulWidget {
 
 class _SellerOrdersScreenState extends State<SellerOrdersScreen>
     with SingleTickerProviderStateMixin {
+  static const Duration _autoRefreshInterval = Duration(seconds: 15);
   late final TabController _tabController;
+  Timer? _autoRefreshTimer;
 
   @override
   void initState() {
@@ -33,6 +42,35 @@ class _SellerOrdersScreenState extends State<SellerOrdersScreen>
       if (!mounted) return;
       context.read<SellerState>().loadOrders(SellerOrderTab.newOrders);
     });
+    if (widget.isActive) {
+      _startAutoRefresh();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SellerOrdersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _startAutoRefresh();
+      final tab = SellerOrderTab.values[_tabController.index];
+      unawaited(context.read<SellerState>().loadOrders(tab, silent: true));
+    } else if (!widget.isActive && oldWidget.isActive) {
+      _stopAutoRefresh();
+    }
+  }
+
+  void _startAutoRefresh() {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = Timer.periodic(_autoRefreshInterval, (_) {
+      if (!mounted || !widget.isActive) return;
+      final tab = SellerOrderTab.values[_tabController.index];
+      unawaited(context.read<SellerState>().loadOrders(tab, silent: true));
+    });
+  }
+
+  void _stopAutoRefresh() {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = null;
   }
 
   void _onTabChanged() {
@@ -43,6 +81,7 @@ class _SellerOrdersScreenState extends State<SellerOrdersScreen>
 
   @override
   void dispose() {
+    _stopAutoRefresh();
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     super.dispose();
@@ -70,16 +109,21 @@ class _SellerOrdersScreenState extends State<SellerOrdersScreen>
 
     return Column(
       children: [
-        TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabs: [
-            for (final tab in SellerOrderTab.values)
-              Tab(
-                key: Key('seller_orders_tab_${tab.apiValue}'),
-                text: _tabLabel(l10n, tab),
-              ),
-          ],
+        Material(
+          key: const Key('seller_orders_tabbar_surface'),
+          color: Theme.of(context).appBarTheme.backgroundColor ??
+              Theme.of(context).colorScheme.primary,
+          child: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabs: [
+              for (final tab in SellerOrderTab.values)
+                Tab(
+                  key: Key('seller_orders_tab_${tab.apiValue}'),
+                  text: _tabLabel(l10n, tab),
+                ),
+            ],
+          ),
         ),
         Expanded(
           child: TabBarView(

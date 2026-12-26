@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentUser, assert_owner, require_roles
 from app.core.db import get_db
 from app.core.errors import AppError
-from app.core.rate_limit import RATE_LIMIT_AUTH_ACCOUNT, limiter
+from app.core.rate_limit import RATE_LIMIT_AUTH_ACCOUNT, RATE_LIMIT_CART_WRITE, limiter
 from app.schemas.cart import (
     CartDeliveryEligibility,
     CartItemResponse,
@@ -481,7 +481,7 @@ async def get_cart(
 
 
 @router.put("/items", response_model=CartResponse)
-@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+@limiter.limit(RATE_LIMIT_CART_WRITE)
 async def upsert_cart_item(
     request: Request,
     response: Response,
@@ -661,7 +661,7 @@ async def upsert_cart_item(
 
 
 @router.delete("/items/{listing_id}", response_model=CartResponse)
-@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+@limiter.limit(RATE_LIMIT_CART_WRITE)
 async def remove_cart_item(
     request: Request,
     response: Response,
@@ -725,7 +725,7 @@ async def remove_cart_item(
 
 
 @router.delete("", response_model=CartResponse)
-@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+@limiter.limit(RATE_LIMIT_CART_WRITE)
 async def clear_cart(
     request: Request,
     response: Response,
@@ -748,7 +748,7 @@ async def clear_cart(
 
 
 @router.post("/merge", response_model=CartMergeResponse)
-@limiter.limit(RATE_LIMIT_AUTH_ACCOUNT)
+@limiter.limit(RATE_LIMIT_CART_WRITE)
 async def merge_guest_cart(
     request: Request,
     response: Response,

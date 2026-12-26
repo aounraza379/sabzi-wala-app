@@ -69,15 +69,19 @@ class _VerifiedSellerWorkspaceState extends State<_VerifiedSellerWorkspace> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final pages = const [
-      SellerOrdersScreen(),
-      SellerCatalogueScreen(),
-      SellerSetupScreen(),
-    ];
-
     return Column(
       children: [
-        Expanded(child: pages[_selectedIndex]),
+        Expanded(
+          child: IndexedStack(
+            key: const Key('seller_indexed_stack'),
+            index: _selectedIndex,
+            children: [
+              SellerOrdersScreen(isActive: _selectedIndex == 0),
+              const SellerCatalogueScreen(),
+              const SellerSetupScreen(),
+            ],
+          ),
+        ),
         NavigationBar(
           selectedIndex: _selectedIndex,
           onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),

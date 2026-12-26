@@ -158,6 +158,7 @@ class _ShopScreenState extends State<ShopScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final lang = context.watch<AppState>().locale.languageCode;
+    final customerState = context.watch<CustomerState>();
     final shopName = _detail?.localizedName(lang) ??
         widget.shopSummary?.localizedName(lang) ??
         l10n.appTitle;
@@ -254,6 +255,7 @@ class _ShopScreenState extends State<ShopScreen>
                             l10n,
                             lang,
                             filteredListings,
+                            customerState,
                           ),
                           _buildReviewsTab(context, l10n),
                         ],
@@ -270,6 +272,7 @@ class _ShopScreenState extends State<ShopScreen>
     AppLocalizations l10n,
     String lang,
     List<ListingItem> listings,
+    CustomerState customerState,
   ) {
     final categories = _detail?.sellerCategories ?? const [];
     return Column(
@@ -313,6 +316,7 @@ class _ShopScreenState extends State<ShopScreen>
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final item = listings[index];
+                    final qtyInCart = customerState.quantityInCart(item.id);
                     return Card(
                       key: Key('listing_card_${item.id}'),
                       child: Padding(
@@ -391,13 +395,66 @@ class _ShopScreenState extends State<ShopScreen>
                                 ],
                               ),
                             ),
-                            FilledButton(
-                              key: Key('add_to_cart_${item.id}'),
-                              onPressed: item.effectiveIsAvailable
-                                  ? () => _handleAddToCart(item)
-                                  : null,
-                              child: Text(l10n.addToCartButton),
-                            ),
+                            if (qtyInCart > 0)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    key: Key('stepper_dec_${item.id}'),
+                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 36,
+                                      minHeight: 36,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.remove_circle_outline,
+                                    ),
+                                    onPressed: () {
+                                      final next = qtyInCart - 1;
+                                      if (next <= 0) {
+                                        customerState.removeCartItem(item.id);
+                                      } else {
+                                        customerState.updateCartItemQuantity(
+                                          item.id,
+                                          next,
+                                        );
+                                      }
+                                    },
+                                  ),
+                                  Text(
+                                    formatQty(qtyInCart),
+                                    key: Key('stepper_qty_${item.id}'),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                  IconButton(
+                                    key: Key('stepper_inc_${item.id}'),
+                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 36,
+                                      minHeight: 36,
+                                    ),
+                                    icon: const Icon(Icons.add_circle_outline),
+                                    onPressed: item.effectiveIsAvailable
+                                        ? () => customerState
+                                            .updateCartItemQuantity(
+                                              item.id,
+                                              qtyInCart + 1,
+                                            )
+                                        : null,
+                                  ),
+                                ],
+                              )
+                            else
+                              FilledButton(
+                                key: Key('add_to_cart_${item.id}'),
+                                onPressed: item.effectiveIsAvailable
+                                    ? () => _handleAddToCart(item)
+                                    : null,
+                                child: Text(l10n.addToCartButton),
+                              ),
                           ],
                         ),
                       ),

@@ -23,15 +23,19 @@ class _CustomerShellState extends State<CustomerShell> {
     final l10n = AppLocalizations.of(context);
     final cartCount = context.watch<CustomerState>().cartBadgeCount;
 
-    final pages = const <Widget>[
-      DiscoveryScreen(),
-      CartScreen(),
-      OrdersScreen(),
-    ];
-
     return Column(
       children: [
-        Expanded(child: pages[_selectedIndex]),
+        Expanded(
+          child: IndexedStack(
+            key: const Key('customer_indexed_stack'),
+            index: _selectedIndex,
+            children: [
+              const DiscoveryScreen(),
+              const CartScreen(),
+              OrdersScreen(isActive: _selectedIndex == 2),
+            ],
+          ),
+        ),
         NavigationBar(
           selectedIndex: _selectedIndex,
           onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),

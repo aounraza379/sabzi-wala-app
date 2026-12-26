@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'l10n/app_localizations.dart';
+import 'models/seller.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
+import 'services/local_cache_service.dart';
 import 'state/app_state.dart';
 import 'state/customer_state.dart';
 import 'state/dispute_review_state.dart';
@@ -101,10 +105,20 @@ class _SabziWalaAppState extends State<SabziWalaApp> {
       _customerState.setAuthenticated(true);
       _sellerState.setAuthenticated(true);
       _disputeReviewState.setAuthenticated(true);
-      final targetRole =
-          widget.appState.mode == AppMode.seller ? 'seller' : 'customer';
+      final isSellerMode = widget.appState.mode == AppMode.seller;
+      final targetRole = isSellerMode ? 'seller' : 'customer';
       await _notificationState.onSignedIn(targetRole: targetRole);
       await _customerState.mergeGuestCartOnSignIn();
+      if (isSellerMode) {
+        if (widget.appState.sellerStatus == SellerStatus.verifiedActive) {
+          unawaited(
+            _sellerState.loadOrders(SellerOrderTab.newOrders, silent: true),
+          );
+          unawaited(_sellerState.loadCatalogue(silent: true));
+        }
+      } else {
+        unawaited(_customerState.loadOrders(silent: true));
+      }
     };
     widget.appState.onBeforeSignOut = () async {
       await _notificationState.deactivateDeviceTokenBeforeSignOut();
@@ -114,6 +128,7 @@ class _SabziWalaAppState extends State<SabziWalaApp> {
       _sellerState.setAuthenticated(false);
       _disputeReviewState.setAuthenticated(false);
       _notificationState.setAuthenticated(false);
+      unawaited(const LocalCacheService().clearUserCaches());
     };
   }
 
