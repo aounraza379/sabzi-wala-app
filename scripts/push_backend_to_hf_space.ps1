@@ -1,13 +1,12 @@
 ﻿<#
-Pushes ONLY the backend runtime files to your Hugging Face Space (no .env, no tests, no secrets).
+Uploads ONLY the backend runtime files to your Hugging Face Space (Gradio + ZeroGPU free tier).
+Never uploads .env, tests, or secrets.
 
 Usage (PowerShell, from the repo root):
-  .\scripts\push_backend_to_hf_space.ps1 -HfUsername YOUR_HF_USERNAME [-SpaceName sabzi-wala-api]
+  .\scripts\push_backend_to_hf_space.ps1 -HfUsername aounraza379 [-SpaceName sabzi-wala-api]
 
-When git asks for credentials:
-  Username = your Hugging Face username
-  Password = a Hugging Face ACCESS TOKEN with "Write" permission (NOT your account password)
-  Create one at https://huggingface.co/settings/tokens
+Prerequisite:
+  Log in once with: .\.venv\Scripts\hf.exe auth login
 #>
 param(
     [Parameter(Mandatory = $true)][string]$HfUsername,
@@ -17,51 +16,59 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $backend = Join-Path $repoRoot "backend"
-$work = Join-Path $env:TEMP "hf_space_$SpaceName"
-$spaceUrl = "https://huggingface.co/spaces/$HfUsername/$SpaceName"
+$stage = Join-Path $env:TEMP "hf_space_stage_$SpaceName"
+$hfCli = Join-Path $repoRoot ".venv\Scripts\hf.exe"
+if (-not (Test-Path $hfCli)) { $hfCli = "hf" }
+$repoId = "$HfUsername/$SpaceName"
+$spaceUrl = "https://huggingface.co/spaces/$repoId"
 
-foreach ($f in @("Dockerfile", "start.sh", "requirements.txt", "app")) {
-    if (-not (Test-Path (Join-Path $backend $f))) { throw "Missing backend\$f - run this from the sabzi-wala-app repo." }
-}
-
-if (Test-Path $work) { Remove-Item -Recurse -Force $work }
-Write-Host "Cloning your empty Space (login prompt may appear)..."
-git clone $spaceUrl $work
-if ($LASTEXITCODE -ne 0) { throw "git clone failed. Check the username/Space name and use a Write access token as the password." }
-
-# Keep the Space's own README.md (it holds the 'sdk: docker' settings). Remove everything else.
-Get-ChildItem $work -Force | Where-Object { $_.Name -notin @(".git", "README.md", ".gitattributes") } | Remove-Item -Recurse -Force
-
-Copy-Item (Join-Path $backend "Dockerfile") $work
-Copy-Item (Join-Path $backend "start.sh") $work
-Copy-Item (Join-Path $backend "requirements.txt") $work
-Copy-Item (Join-Path $backend "app") (Join-Path $work "app") -Recurse
-Get-ChildItem (Join-Path $work "app") -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
-
-# Make sure the Space README declares Docker + port 7860 (UTF-8 without BOM so emojis stay valid)
-$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-$readme = Join-Path $work "README.md"
-if (-not (Test-Path $readme)) {
-    $leafEmoji = [char]::ConvertFromUtf32(0x1F96C)
-    $defaultReadme = "---`ntitle: Sabzi Wala API`nemoji: $leafEmoji`ncolorFrom: green`ncolorTo: green`nsdk: docker`napp_port: 7860`npinned: false`n---`n"
-    [System.IO.File]::WriteAllText($readme, $defaultReadme, $utf8NoBom)
-} else {
-    $existingReadme = [System.IO.File]::ReadAllText($readme, $utf8NoBom)
-    if ($existingReadme -notmatch "(?m)^app_port\s*:") {
-        $updatedReadme = $existingReadme -replace "(?s)^---\r?\n(.*?)\r?\n---", "---`n`$1`napp_port: 7860`n---"
-        [System.IO.File]::WriteAllText($readme, $updatedReadme, $utf8NoBom)
+foreach ($f in @("space_app.py", "app")) {
+    if (-not (Test-Path (Join-Path $backend $f))) {
+        throw "Missing backend\$f - run this from the sabzi-wala-app repo."
     }
 }
 
-Push-Location $work
-try {
-    git config core.autocrlf false
-    git add -A
-    git commit -m "Deploy Sabzi Wala backend + worker"
-    git push origin HEAD:main
-    if ($LASTEXITCODE -ne 0) { throw "git push failed." }
-} finally { Pop-Location }
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+New-Item -ItemType Directory -Path $stage | Out-Null
+
+Copy-Item (Join-Path $backend "space_app.py") (Join-Path $stage "space_app.py")
+Copy-Item (Join-Path $backend "app") (Join-Path $stage "app") -Recurse
+Get-ChildItem (Join-Path $stage "app") -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$leafEmoji = [char]::ConvertFromUtf32(0x1F96C)
+$spaceReadme = @"
+---
+title: Sabzi Wala API
+emoji: $leafEmoji
+colorFrom: green
+colorTo: green
+sdk: gradio
+sdk_version: 6.34.0
+python_version: '3.12'
+app_file: space_app.py
+pinned: false
+---
+
+# Sabzi Wala Backend API + Background Worker
+
+Production FastAPI backend and single background worker for Sabzi Wala.
+"@
+[System.IO.File]::WriteAllText((Join-Path $stage "README.md"), ($spaceReadme -replace "`r`n", "`n"), $utf8NoBom)
+
+$spaceReqs = @"
+sqlalchemy[asyncio]>=2.0.30
+psycopg[binary]>=3.2.0
+PyJWT[crypto]>=2.8.0
+slowapi>=0.1.9
+pydantic-settings>=2.2.0
+"@
+[System.IO.File]::WriteAllText((Join-Path $stage "requirements.txt"), ($spaceReqs -replace "`r`n", "`n"), $utf8NoBom)
+
+Write-Host "Uploading backend runtime files to Hugging Face Space $repoId..."
+& $hfCli upload $repoId $stage . --repo-type space --exclude "**/__pycache__/**" --commit-message "Deploy Sabzi Wala backend + worker"
+if ($LASTEXITCODE -ne 0) { throw "hf upload failed. Run '.\.venv\Scripts\hf.exe auth login' first." }
 
 Write-Host ""
-Write-Host "Done. Watch the build at: $spaceUrl  (tab: App / Logs)"
-Write-Host "Health check (after it says Running): https://$($HfUsername.ToLower())-$($SpaceName.ToLower()).hf.space/health/db"
+Write-Host "Done. Watch the build at: $spaceUrl"
+Write-Host "Health check: https://$($HfUsername.ToLower())-$($SpaceName.ToLower()).hf.space/health/db"

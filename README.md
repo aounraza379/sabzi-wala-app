@@ -2,6 +2,65 @@
 
 Hyperlocal Cash-on-Delivery (COD) marketplace for fresh produce in Faisalabad, Pakistan.
 
+---
+
+## Live Production Deployment (Free Tier)
+
+| Component | Live URL / Platform | Status |
+|---|---|---|
+| **Backend API + Worker** | https://aounraza379-sabzi-wala-api.hf.space *(Hugging Face Spaces — Gradio + ZeroGPU)* | Live (`/health/db` → `sabziwala_api_role`) |
+| **Admin Web Dashboard** | https://sabzi-wala-admin.vercel.app *(Vercel Hobby, `rootDirectory: admin`)* | Live (`CORS` connected to HF Space) |
+| **Database / Auth / Storage** | Supabase PostgreSQL (`001`–`009`), RLS, Auth JWKS, Private + Public Buckets | Live |
+| **Android Release APK** | GitHub Actions → **Build Android APK** with `api_base_url=https://aounraza379-sabzi-wala-api.hf.space` | On-demand release build |
+
+> **Re-deploying backend updates to Hugging Face Spaces:**
+> ```powershell
+> .\scripts\push_backend_to_hf_space.ps1 -HfUsername aounraza379
+> ```
+
+---
+
+## Quick Run Guide (Demo Day — Local)
+
+Open **3 separate Windows PowerShell terminals** in the repository root (`e:\bigdata\git-clone\sabzi-wala-app`) and run one command per terminal:
+
+### 1. Start Backend API (Terminal 1)
+```powershell
+.\.venv\Scripts\Activate.ps1; cd backend; python -m app.run_server
+```
+
+### 2. Start Admin Dashboard (Terminal 2)
+```powershell
+cd admin; npm run dev
+```
+
+### 3. Start Flutter Web App on Port 8080 (Terminal 3)
+*(Automatically reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` from your root `.env` file and points the app to `http://localhost:8000`.)*
+```powershell
+$envMap = @{}; Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.+?)\s*$') { $envMap[$Matches[1]] = $Matches[2].Trim('"').Trim("'") } }; New-Item -ItemType Directory -Force -Path E:\flutter_tmp | Out-Null; $env:TEMP = "E:\flutter_tmp"; $env:TMP = "E:\flutter_tmp"; cd mobile; flutter run -d web-server --web-port 8080 --web-hostname localhost --dart-define=API_BASE_URL=http://localhost:8000 --dart-define="SUPABASE_URL=$($envMap['SUPABASE_URL'])" --dart-define="SUPABASE_ANON_KEY=$($envMap['SUPABASE_ANON_KEY'])"
+```
+
+### Localhost URLs to Open in Chrome *(never use `0.0.0.0`)*
+- **Backend DB Health Check:** `http://localhost:8000/health/db` *(expects `{"status":"ok","db_role":"sabziwala_api_role"}`)*
+- **Admin Web Dashboard:** `http://localhost:5173`
+- **Flutter Web App (Customer / Seller):** `http://localhost:8080`
+
+### Demo Login Credentials *(Password for all: `Demo@12345`)*
+| Role | Email | Notes |
+|---|---|---|
+| **Customer** | `customer1@sabziwala.demo` | Also `customer2@sabziwala.demo` |
+| **Seller (Verified)** | `seller1@sabziwala.demo` | Also `seller2@sabziwala.demo` |
+| **Seller (Pending)** | `seller3@sabziwala.demo` | Pending admin verification |
+| **Operational Admin** | `admin1@sabziwala.demo` | Use on Admin Dashboard (`http://localhost:5173`) |
+| **Super Admin** | `superadmin@sabziwala.demo` | Full Admin Dashboard access |
+
+### Build Android APK via GitHub Actions (3 Steps — Zero File Edits)
+1. Open your GitHub repository → **Actions** tab → select **Build Android APK** → click **Run workflow**.
+2. In the **`api_base_url`** input box, enter **`https://aounraza379-sabzi-wala-api.hf.space`** (or your local/custom backend URL) and click **Run workflow**.
+3. Wait for the job to finish (~3–4 minutes), download the **`sabzi-wala-apk`** artifact from the run summary, unzip **`app-release.apk`**, and install it on your Android phone.
+
+---
+
 The repository contains three coordinated applications backed by Supabase (PostgreSQL + Auth + Storage) and Firebase Cloud Messaging (FCM):
 
 - **Backend API & Async Worker (`backend/`):** FastAPI (Python 3.11), raw parameterized SQLAlchemy (`sabziwala_api_role`), `READ COMMITTED` transactions, single-worker timer/outbox/monitor/reconciliation daemon, and `pytest -n 4` suite.
@@ -36,7 +95,7 @@ cp .env.example .env
 python3 -m pip install -r backend/requirements.txt
 ```
 
-### Database Migrations (`001`–`007`)
+### Database Migrations (`001`–`009`)
 Applies all 37 tables, RLS policies, `sabziwala_api_role`, and `SECURITY DEFINER` stock trigger using `MIGRATION_DATABASE_URL`:
 ```powershell
 python backend/migrate.py

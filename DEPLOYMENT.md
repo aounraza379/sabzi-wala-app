@@ -1,10 +1,15 @@
 # Sabzi Wala — Production Deployment Runbook
 
 This runbook covers deploying all four components of Sabzi Wala:
-1. **Supabase** (PostgreSQL migrations, `sabziwala_api_role`, RLS, private Storage buckets, Auth JWKS)
-2. **FastAPI Backend & Single Background Worker** (environment variables, single-worker lock, FCM HTTP v1, operational CLIs)
-3. **React Admin Web Dashboard (`admin/`)** (build & static hosting)
-4. **Flutter Android App (`mobile/`)** (release build, FCM setup, and pre-launch checklist)
+1. **Supabase** (PostgreSQL migrations `001`–`009`, `sabziwala_api_role`, RLS, private Storage buckets + `shop-images`, Auth JWKS)
+2. **FastAPI Backend & Single Background Worker** (Hugging Face Spaces Gradio + ZeroGPU via `backend/space_app.py`, or Docker via `backend/Dockerfile` + `backend/start.sh`)
+3. **React Admin Web Dashboard (`admin/`)** (Vercel Hobby static hosting at `https://sabzi-wala-admin.vercel.app`)
+4. **Flutter Android App (`mobile/`)** (GitHub Actions release APK build, FCM setup, and pre-launch checklist)
+
+> **Live Free-Tier Checkpoint (Dec 2026):**
+> - **Backend API + Worker:** `https://aounraza379-sabzi-wala-api.hf.space` (Hugging Face Spaces — Gradio `6.34.0` + ZeroGPU `zero-a10g`, since HF free tier gates Docker/`cpu-basic` behind PRO; redeploy with `.\scripts\push_backend_to_hf_space.ps1 -HfUsername aounraza379`).
+> - **Admin Web Dashboard:** `https://sabzi-wala-admin.vercel.app` (Vercel Hobby, linked to `aounraza379/sabzi-wala-app` with `rootDirectory: admin`).
+> - **CORS:** `ADMIN_WEB_URL=https://sabzi-wala-admin.vercel.app` and `CORS_ORIGINS=https://sabzi-wala-admin-aounraza379s-projects.vercel.app` configured on the Space.
 
 ---
 
