@@ -433,15 +433,17 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
   }
 }
 
-/// Screen shown for `SellerStatus.pendingVerification` allowing additional
-/// verification documents to be uploaded and submitted.
+/// Screen allowing sellers to upload and submit additional/updated
+/// verification documents (`POST /api/v1/seller/verification/additional`).
 class SellerAdditionalDocsScreen extends StatefulWidget {
   const SellerAdditionalDocsScreen({
     super.key,
     this.docPicker,
+    this.popOnSuccess = false,
   });
 
   final SellerDocPicker? docPicker;
+  final bool popOnSuccess;
 
   @override
   State<SellerAdditionalDocsScreen> createState() =>
@@ -502,6 +504,9 @@ class _SellerAdditionalDocsScreenState
         SnackBar(content: Text(l10n.sellerAdditionalDocsSubmitted)),
       );
       await appState.refreshProfile();
+      if (widget.popOnSuccess && mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      }
     } else if (sellerState.errorMessage != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(sellerState.errorMessage!)),

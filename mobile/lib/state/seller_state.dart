@@ -575,9 +575,27 @@ class SellerState extends ChangeNotifier {
     }
   }
 
+  Future<List<GlobalProduct>> loadAllGlobalProducts({String? query}) async {
+    _isBusy = true;
+    _errorMessage = null;
+    _errorCode = null;
+    notifyListeners();
+
+    try {
+      _globalProducts = await _apiClient.getAllGlobalProducts(query: query);
+      return _globalProducts;
+    } catch (err) {
+      _captureError(err);
+      return _globalProducts;
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> submitGlobalProductSuggestion({
     String? sourceListingId,
-    required String suggestedMarketplaceCategoryId,
+    String? suggestedMarketplaceCategoryId,
     required String suggestedNameEn,
     required String suggestedNameUr,
     required String suggestedUnitType,

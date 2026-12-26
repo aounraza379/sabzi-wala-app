@@ -190,6 +190,28 @@ describe("SellerVerificationPage", () => {
     expect(within(alert).getByText("FORBIDDEN_ROLE")).toBeInTheDocument();
     expect(within(alert).getByText(/req-1/)).toBeInTheDocument();
   });
+
+  it.each(["REJECTED", "APPROVED"] as const)(
+    "hides the decision form and shows info banner when detail.status is %s",
+    async (decidedStatus) => {
+      setup([doc()], (c) => {
+        if (c.method === "GET" && c.url.includes(`/verification-requests/${REQUEST_ID}`)) {
+          return jsonResponse({
+            ...detail([doc()]),
+            status: decidedStatus,
+            seller_verification_status: decidedStatus === "APPROVED" ? "VERIFIED_ACTIVE" : "REJECTED",
+          });
+        }
+        return undefined;
+      });
+      await openDetail();
+      const statusBanner = await screen.findByRole("status");
+      expect(statusBanner).toHaveTextContent(
+        "Already decided — awaiting updated documents from seller.",
+      );
+      expect(screen.queryByRole("button", { name: /submit decision/i })).not.toBeInTheDocument();
+    },
+  );
 });
 
 describe("DocumentViewer expiry", () => {

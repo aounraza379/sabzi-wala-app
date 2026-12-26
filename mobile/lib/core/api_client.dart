@@ -970,10 +970,49 @@ class ApiClient {
         .toList();
   }
 
+  /// `GET /api/v1/seller/global-products` (all pages via `limit=30` & `has_more`)
+  Future<List<GlobalProduct>> getAllGlobalProducts({
+    String? query,
+    String? marketplaceCategoryId,
+  }) async {
+    final headers = await _buildHeaders();
+    final collected = <GlobalProduct>[];
+    var offset = 0;
+    const pageLimit = 30;
+    const maxPages = 20;
+
+    for (var page = 0; page < maxPages; page++) {
+      final params = <String, String>{
+        'limit': pageLimit.toString(),
+        'offset': offset.toString(),
+        if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+        if (marketplaceCategoryId != null && marketplaceCategoryId.isNotEmpty)
+          'marketplace_category_id': marketplaceCategoryId,
+      };
+      final response = await _httpClient.get(
+        _uri('/api/v1/seller/global-products', params),
+        headers: headers,
+      );
+      final json = _decodeJsonObject(response);
+      final raw = (json['items'] as List<dynamic>?) ?? const [];
+      final items = raw
+          .whereType<Map<String, dynamic>>()
+          .map(GlobalProduct.fromJson)
+          .toList();
+      collected.addAll(items);
+      final hasMore = (json['has_more'] as bool?) ?? false;
+      if (!hasMore || items.isEmpty) {
+        break;
+      }
+      offset += pageLimit;
+    }
+    return collected;
+  }
+
   /// `POST /api/v1/seller/global-product-suggestions`
   Future<Map<String, dynamic>> createGlobalProductSuggestion({
     String? sourceListingId,
-    required String suggestedMarketplaceCategoryId,
+    String? suggestedMarketplaceCategoryId,
     required String suggestedNameEn,
     required String suggestedNameUr,
     required String suggestedUnitType,
@@ -983,7 +1022,10 @@ class ApiClient {
     final payload = <String, dynamic>{
       if (sourceListingId != null && sourceListingId.isNotEmpty)
         'source_listing_id': sourceListingId,
-      'suggested_marketplace_category_id': suggestedMarketplaceCategoryId,
+      if (suggestedMarketplaceCategoryId != null &&
+          suggestedMarketplaceCategoryId.trim().isNotEmpty)
+        'suggested_marketplace_category_id':
+            suggestedMarketplaceCategoryId.trim(),
       'suggested_name_en': suggestedNameEn,
       'suggested_name_ur': suggestedNameUr,
       'suggested_unit_type': suggestedUnitType,

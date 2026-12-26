@@ -2,7 +2,9 @@
 enum SellerStatus {
   none,
   pendingVerification,
+  additionalVerificationRequired,
   onHold,
+  rejected,
   suspended,
   verifiedActive;
 
@@ -10,8 +12,12 @@ enum SellerStatus {
     switch (raw) {
       case 'PENDING_VERIFICATION':
         return SellerStatus.pendingVerification;
+      case 'ADDITIONAL_VERIFICATION_REQUIRED':
+        return SellerStatus.additionalVerificationRequired;
       case 'ON_HOLD':
         return SellerStatus.onHold;
+      case 'REJECTED':
+        return SellerStatus.rejected;
       case 'SUSPENDED':
         return SellerStatus.suspended;
       case 'VERIFIED_ACTIVE':
@@ -28,8 +34,12 @@ enum SellerStatus {
         return 'NONE';
       case SellerStatus.pendingVerification:
         return 'PENDING_VERIFICATION';
+      case SellerStatus.additionalVerificationRequired:
+        return 'ADDITIONAL_VERIFICATION_REQUIRED';
       case SellerStatus.onHold:
         return 'ON_HOLD';
+      case SellerStatus.rejected:
+        return 'REJECTED';
       case SellerStatus.suspended:
         return 'SUSPENDED';
       case SellerStatus.verifiedActive:

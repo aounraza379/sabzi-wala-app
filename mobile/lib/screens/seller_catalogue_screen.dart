@@ -336,7 +336,6 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
   Future<void> _showSuggestGlobalDialog() async {
     final l10n = AppLocalizations.of(context);
     final sellerState = context.read<SellerState>();
-    final mcatCtrl = TextEditingController();
     final nameEnCtrl = TextEditingController();
     final nameUrCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
@@ -351,13 +350,6 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(
-                  key: const Key('suggest_mcat_field'),
-                  controller: mcatCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Marketplace Category ID',
-                  ),
-                ),
                 TextField(
                   key: const Key('suggest_name_en_field'),
                   controller: nameEnCtrl,
@@ -382,8 +374,13 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
                   },
                 ),
                 TextField(
+                  key: const Key('suggest_notes_field'),
                   controller: notesCtrl,
-                  decoration: InputDecoration(labelText: l10n.sellerNoteLabel),
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText:
+                        'Notes (Optional) — e.g., local name, winter/summer item, or typical unit',
+                  ),
                 ),
               ],
             ),
@@ -405,16 +402,74 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
 
     if (confirmed != true || !mounted) return;
     final trimmedNameEn = nameEnCtrl.text.trim();
+    if (trimmedNameEn.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.red.shade700,
+          content: const Text('Please enter the product name in English.'),
+        ),
+      );
+      return;
+    }
     final trimmedNameUr = nameUrCtrl.text.trim().isNotEmpty
         ? nameUrCtrl.text.trim()
         : trimmedNameEn;
-    await sellerState.submitGlobalProductSuggestion(
-      suggestedMarketplaceCategoryId: mcatCtrl.text.trim(),
+    final ok = await sellerState.submitGlobalProductSuggestion(
       suggestedNameEn: trimmedNameEn,
       suggestedNameUr: trimmedNameUr,
       suggestedUnitType: unitType,
       notes: notesCtrl.text.trim(),
     );
+    if (!mounted) return;
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.green.shade700,
+          content: const Text('Suggestion submitted for Admin approval!'),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.red.shade700,
+          content: Text(
+            sellerState.errorMessage ?? 'Could not submit suggestion.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showQuickImportSheet() async {
+    final sellerState = context.read<SellerState>();
+    if (sellerState.categories.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please add a shop category first before importing.'),
+        ),
+      );
+      return;
+    }
+
+    final importedCount = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _QuickImportVegetablesSheet(),
+    );
+
+    if (importedCount != null && importedCount > 0 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.green.shade700,
+          content: Text(
+            importedCount == 1
+                ? 'Imported 1 vegetable!'
+                : 'Imported $importedCount vegetables!',
+          ),
+        ),
+      );
+    }
   }
 
   String _friendlyStockSummary(SellerListing listing, AppLocalizations l10n) {
@@ -490,6 +545,17 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
                 child: Text(l10n.sellerSuggestGlobalProduct),
               ),
             ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FilledButton.tonalIcon(
+              key: const Key('quick_import_veg_btn'),
+              onPressed: sellerState.categories.isEmpty
+                  ? null
+                  : _showQuickImportSheet,
+              icon: const Icon(Icons.bolt_outlined),
+              label: const Text('Quick Import Vegetables'),
+            ),
           ),
           Row(
             children: [
@@ -620,6 +686,407 @@ class _SellerCatalogueScreenState extends State<SellerCatalogueScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Top 15 Pakistani daily essential vegetables matched by canonical English
+/// name or Roman Urdu alias.
+const List<String> _kStarterPackEnglishNames = [
+  'potato',
+  'onion',
+  'tomato',
+  'garlic',
+  'ginger',
+  'green chili',
+  'fresh coriander',
+  'fresh mint',
+  'cucumber',
+  'spinach',
+  'cauliflower',
+  'cabbage',
+  'okra',
+  'carrot',
+  'green peas',
+];
+
+const List<String> _kStarterPackAliases = [
+  'aloo',
+  'pyaz',
+  'tamatar',
+  'lehsan',
+  'adrak',
+  'sabz mirch',
+  'hara dhania',
+  'podina',
+  'kheera',
+  'palak',
+  'phool gobhi',
+  'band gobhi',
+  'bhindi',
+  'gajar',
+  'matar',
+];
+
+bool _isStarterPackProduct(GlobalProduct gp) {
+  final en = gp.canonicalNameEn.trim().toLowerCase();
+  if (_kStarterPackEnglishNames.contains(en)) return true;
+  final aliases = gp.romanUrduAliases.toLowerCase();
+  for (final alias in _kStarterPackAliases) {
+    if (aliases.contains(alias)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+class _QuickImportVegetablesSheet extends StatefulWidget {
+  const _QuickImportVegetablesSheet();
+
+  @override
+  State<_QuickImportVegetablesSheet> createState() =>
+      _QuickImportVegetablesSheetState();
+}
+
+class _QuickImportVegetablesSheetState
+    extends State<_QuickImportVegetablesSheet> {
+  final _searchCtrl = TextEditingController();
+  final Set<String> _selectedIds = <String>{};
+  final Map<String, TextEditingController> _priceControllers = {};
+  String? _selectedCategoryId;
+  bool _loadingProducts = true;
+  bool _importing = false;
+  int _importedSoFar = 0;
+  int _importTotal = 0;
+  String? _validationError;
+
+  @override
+  void initState() {
+    super.initState();
+    final sellerState = context.read<SellerState>();
+    if (sellerState.categories.isNotEmpty) {
+      _selectedCategoryId = sellerState.categories.first.id;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await context.read<SellerState>().loadAllGlobalProducts();
+      if (mounted) {
+        setState(() => _loadingProducts = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    for (final ctrl in _priceControllers.values) {
+      ctrl.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _controllerFor(String productId) {
+    return _priceControllers.putIfAbsent(
+      productId,
+      () => TextEditingController(),
+    );
+  }
+
+  void _selectStarterPack(
+    List<GlobalProduct> allProducts,
+    Set<String> alreadyListedIds,
+  ) {
+    setState(() {
+      _validationError = null;
+      for (final gp in allProducts) {
+        if (alreadyListedIds.contains(gp.id)) continue;
+        if (_isStarterPackProduct(gp)) {
+          _selectedIds.add(gp.id);
+          _controllerFor(gp.id);
+        }
+      }
+    });
+  }
+
+  Future<void> _importSelected(List<GlobalProduct> allProducts) async {
+    final sellerState = context.read<SellerState>();
+    final categoryId = _selectedCategoryId ??
+        (sellerState.categories.isNotEmpty
+            ? sellerState.categories.first.id
+            : null);
+    if (categoryId == null || _selectedIds.isEmpty) return;
+
+    final byId = {for (final gp in allProducts) gp.id: gp};
+    final toImport = <(GlobalProduct, double)>[];
+
+    for (final id in _selectedIds) {
+      final gp = byId[id];
+      if (gp == null) continue;
+      final rawPrice = _priceControllers[id]?.text.trim() ?? '';
+      final parsed = double.tryParse(rawPrice);
+      if (parsed == null || parsed <= 0) {
+        setState(() {
+          _validationError =
+              'Please enter a valid PKR price (> 0) for ${gp.canonicalNameEn}.';
+        });
+        return;
+      }
+      toImport.add((gp, parsed));
+    }
+
+    setState(() {
+      _validationError = null;
+      _importing = true;
+      _importedSoFar = 0;
+      _importTotal = toImport.length;
+    });
+
+    var successCount = 0;
+    for (final (gp, price) in toImport) {
+      final unit =
+          kUnitTypes.contains(gp.defaultUnitType) ? gp.defaultUnitType : 'kg';
+      final created = await sellerState.createListing(
+        sellerCategoryId: categoryId,
+        globalProductId: gp.id,
+        marketplaceCategoryId: gp.marketplaceCategoryId,
+        titleEn: gp.canonicalNameEn,
+        titleUr: gp.canonicalNameUr.isNotEmpty
+            ? gp.canonicalNameUr
+            : gp.canonicalNameEn,
+        pricePkr: price,
+        unitType: unit,
+        stockMode: 'TOGGLE',
+        sellerIsAvailable: true,
+      );
+      if (created != null) {
+        successCount++;
+      }
+      if (mounted) {
+        setState(() => _importedSoFar++);
+      }
+    }
+
+    if (!mounted) return;
+    setState(() => _importing = false);
+    Navigator.of(context).pop(successCount);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sellerState = context.watch<SellerState>();
+    final lang = Localizations.localeOf(context).languageCode;
+    final allProducts = sellerState.globalProducts;
+    final alreadyListedIds = sellerState.listings
+        .map((l) => l.globalProductId)
+        .whereType<String>()
+        .toSet();
+
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? allProducts
+        : allProducts.where((gp) {
+            return gp.canonicalNameEn.toLowerCase().contains(q) ||
+                gp.canonicalNameUr.toLowerCase().contains(q) ||
+                gp.romanUrduAliases.toLowerCase().contains(q);
+          }).toList();
+
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.85,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Quick Import Vegetables',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _importing
+                      ? null
+                      : () => Navigator.of(context).pop(0),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (sellerState.categories.length > 1) ...[
+              DropdownButtonFormField<String>(
+                initialValue: _selectedCategoryId,
+                decoration: const InputDecoration(
+                  labelText: 'Shop Category',
+                  isDense: true,
+                ),
+                items: sellerState.categories
+                    .map(
+                      (c) => DropdownMenuItem<String>(
+                        value: c.id,
+                        child: Text(c.localizedName(lang)),
+                      ),
+                    )
+                    .toList(),
+                onChanged: _importing
+                    ? null
+                    : (v) => setState(() => _selectedCategoryId = v),
+              ),
+              const SizedBox(height: 8),
+            ],
+            TextField(
+              key: const Key('quick_import_search_field'),
+              controller: _searchCtrl,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search English, Urdu, or Roman Urdu (e.g., aloo, bhindi)',
+                isDense: true,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                FilledButton.tonalIcon(
+                  key: const Key('starter_pack_btn'),
+                  onPressed: (_loadingProducts || _importing)
+                      ? null
+                      : () => _selectStarterPack(allProducts, alreadyListedIds),
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('Starter Pack (Top 15 Daily Sabzis)'),
+                ),
+                if (_selectedIds.isNotEmpty)
+                  TextButton(
+                    onPressed: _importing
+                        ? null
+                        : () => setState(() {
+                              _selectedIds.clear();
+                              _validationError = null;
+                            }),
+                    child: const Text('Clear Selection'),
+                  ),
+              ],
+            ),
+            if (_validationError != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _validationError!,
+                key: const Key('quick_import_validation_error'),
+                style: TextStyle(color: Colors.red.shade700),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Expanded(
+              child: _loadingProducts
+                  ? const Center(child: CircularProgressIndicator())
+                  : filtered.isEmpty
+                      ? const Center(child: Text('No matching vegetables found.'))
+                      : ListView.builder(
+                          itemCount: filtered.length,
+                          itemBuilder: (ctx, index) {
+                            final gp = filtered[index];
+                            final isListed = alreadyListedIds.contains(gp.id);
+                            final isChecked = _selectedIds.contains(gp.id);
+
+                            return Card(
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 6,
+                                ),
+                                child: Column(
+                                  children: [
+                                    CheckboxListTile(
+                                      key: Key('quick_import_chk_${gp.id}'),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      value: isListed ? true : isChecked,
+                                      onChanged: (isListed || _importing)
+                                          ? null
+                                          : (val) {
+                                              setState(() {
+                                                _validationError = null;
+                                                if (val == true) {
+                                                  _selectedIds.add(gp.id);
+                                                  _controllerFor(gp.id);
+                                                } else {
+                                                  _selectedIds.remove(gp.id);
+                                                }
+                                              });
+                                            },
+                                      title: Text(
+                                        '${gp.canonicalNameEn} • ${gp.canonicalNameUr}',
+                                      ),
+                                      subtitle: Text(
+                                        isListed
+                                            ? 'Already listed • ${gp.defaultUnitType}'
+                                            : '${gp.defaultUnitType} • ${gp.romanUrduAliases}',
+                                      ),
+                                    ),
+                                    if (isChecked && !isListed)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          left: 12,
+                                          right: 12,
+                                          bottom: 8,
+                                        ),
+                                        child: TextField(
+                                          key: Key('quick_import_price_${gp.id}'),
+                                          controller: _controllerFor(gp.id),
+                                          enabled: !_importing,
+                                          keyboardType:
+                                              const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                          decoration: InputDecoration(
+                                            labelText:
+                                                'Price (PKR) per ${gp.defaultUnitType}',
+                                            isDense: true,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('quick_import_submit_btn'),
+              onPressed: (_importing || _selectedIds.isEmpty)
+                  ? null
+                  : () => _importSelected(allProducts),
+              child: _importing
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text('Importing $_importedSoFar/$_importTotal...'),
+                      ],
+                    )
+                  : Text('Import Selected (${_selectedIds.length})'),
+            ),
+          ],
+        ),
       ),
     );
   }

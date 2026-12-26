@@ -230,7 +230,7 @@ void main() {
     });
 
     testWidgets(
-        'SellerStatus.pendingVerification submits additional docs',
+        'SellerStatus.additionalVerificationRequired submits additional docs',
         (tester) async {
       final recorded = <http.Request>[];
       final harness = TestHarness(
@@ -242,11 +242,14 @@ void main() {
               jsonEncode(
                 buildAuthMeJson(
                   roles: const ['customer', 'seller'],
-                  sellerStatus: 'PENDING_VERIFICATION',
+                  sellerStatus: 'ADDITIONAL_VERIFICATION_REQUIRED',
                 ),
               ),
               200,
             );
+          }
+          if (request.url.path == '/api/v1/seller/profile') {
+            return _jsonResponse(_sellerProfileJson());
           }
           if (request.url.path == '/api/v1/seller/onboarding/upload-url') {
             return http.Response(
@@ -285,7 +288,7 @@ void main() {
             supportedLocales: const [Locale('en'), Locale('ur')],
             home: Scaffold(
               body: SellerShell(
-                sellerStatus: SellerStatus.pendingVerification,
+                sellerStatus: SellerStatus.additionalVerificationRequired,
                 docPicker: (_) async => const PickedDocBytes(
                   bytes: [9, 8, 7],
                   mimeType: 'image/jpeg',
@@ -295,6 +298,9 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('seller_resubmit_docs_btn')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('upload_doc_btn')));

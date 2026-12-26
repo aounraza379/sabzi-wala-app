@@ -437,15 +437,15 @@ async def submit_additional_verification(
     current_user: CurrentUser = Depends(require_seller),
     session: AsyncSession = Depends(get_db),
 ) -> AdditionalVerificationResponse:
-    """Submit ADDITIONAL verification docs when status is ADDITIONAL_VERIFICATION_REQUIRED (`06` §5)."""
+    """Submit ADDITIONAL verification docs when status is ADDITIONAL_VERIFICATION_REQUIRED, ON_HOLD, or REJECTED (`06` §5)."""
     validated_docs = _validate_submitted_documents(current_user.id, payload.documents)
 
     sp = await _lock_seller_for_mutation(session, current_user=current_user, allow_suspended=True)
-    if sp["verification_status"] != "ADDITIONAL_VERIFICATION_REQUIRED":
+    if sp["verification_status"] not in ("ADDITIONAL_VERIFICATION_REQUIRED", "ON_HOLD", "REJECTED"):
         raise AppError(
             409,
             "INVALID_STATE_TRANSITION",
-            "Additional verification can only be submitted when status is ADDITIONAL_VERIFICATION_REQUIRED.",
+            "Additional verification can only be submitted when status is ADDITIONAL_VERIFICATION_REQUIRED, ON_HOLD, or REJECTED.",
             details={"verification_status": sp["verification_status"]},
         )
 
@@ -1512,25 +1512,50 @@ async def create_global_product_suggestion(
     """Suggest a custom item for the Global Library, verifying source_listing_id ownership (`06` §5)."""
     assert current_user.seller_id is not None
 
-    cat_row = (
-        await session.execute(
-            text(
-                """
-                SELECT 1
-                FROM public.marketplace_categories
-                WHERE id = :mcat_id AND is_active = TRUE
-                """
-            ),
-            {"mcat_id": payload.suggested_marketplace_category_id},
-        )
-    ).first()
-    if cat_row is None:
-        raise AppError(
-            422,
-            "VALIDATION_ERROR",
-            "Invalid or inactive suggested_marketplace_category_id.",
-            details={"suggested_marketplace_category_id": str(payload.suggested_marketplace_category_id)},
-        )
+    if payload.suggested_marketplace_category_id is not None:
+        cat_row = (
+            await session.execute(
+                text(
+                    """
+                    SELECT id
+                    FROM public.marketplace_categories
+                    WHERE id = :mcat_id AND is_active = TRUE
+                    """
+                ),
+                {"mcat_id": payload.suggested_marketplace_category_id},
+            )
+        ).mappings().first()
+        if cat_row is None:
+            raise AppError(
+                422,
+                "VALIDATION_ERROR",
+                "Invalid or inactive suggested_marketplace_category_id.",
+                details={"suggested_marketplace_category_id": str(payload.suggested_marketplace_category_id)},
+            )
+        resolved_mcat_id: uuid.UUID = cat_row["id"]
+    else:
+        default_cat_row = (
+            await session.execute(
+                text(
+                    """
+                    SELECT id
+                    FROM public.marketplace_categories
+                    WHERE is_active = TRUE
+                    ORDER BY (CASE WHEN slug = 'vegetables' THEN 0 ELSE 1 END) ASC,
+                             display_order ASC,
+                             name_en ASC
+                    LIMIT 1
+                    """
+                )
+            )
+        ).mappings().first()
+        if default_cat_row is None:
+            raise AppError(
+                422,
+                "VALIDATION_ERROR",
+                "No active marketplace category is available.",
+            )
+        resolved_mcat_id = default_cat_row["id"]
 
     if payload.source_listing_id is not None:
         listing_row = (
@@ -1571,7 +1596,7 @@ async def create_global_product_suggestion(
             {
                 "sid": current_user.seller_id,
                 "source_listing_id": payload.source_listing_id,
-                "mcat_id": payload.suggested_marketplace_category_id,
+                "mcat_id": resolved_mcat_id,
                 "name_en": payload.suggested_name_en.strip(),
                 "name_ur": payload.suggested_name_ur.strip(),
                 "unit_type": payload.suggested_unit_type,

@@ -312,74 +312,82 @@ export function SellerVerificationPage() {
               )}
               <ErrorBanner error={submitError} />
               <ValidationBanner message={validationError} />
-              <form onSubmit={handleSubmit} noValidate>
-                <fieldset className="form-group" style={{ border: 0, padding: 0 }}>
-                  <legend className="form-label">Decision</legend>
-                  {VERIFICATION_DECISIONS.map((d) => (
-                    <label key={d} style={{ display: "block" }}>
-                      <input
-                        type="radio"
-                        name="decision"
-                        value={d}
-                        checked={decision === d}
-                        onChange={() => {
-                          setDecision(d);
+              {detail.status !== "PENDING" ? (
+                <div className="alert alert-info" role="status">
+                  Already decided — awaiting updated documents from seller.
+                </div>
+              ) : (
+                <>
+                  <form onSubmit={handleSubmit} noValidate>
+                    <fieldset className="form-group" style={{ border: 0, padding: 0 }}>
+                      <legend className="form-label">Decision</legend>
+                      {VERIFICATION_DECISIONS.map((d) => (
+                        <label key={d} style={{ display: "block" }}>
+                          <input
+                            type="radio"
+                            name="decision"
+                            value={d}
+                            checked={decision === d}
+                            onChange={() => {
+                              setDecision(d);
+                              setPending(null);
+                            }}
+                          />{" "}
+                          {d}
+                        </label>
+                      ))}
+                    </fieldset>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="vd-reason">
+                        Reason {decision === "APPROVE" ? "(optional)" : "(required)"}
+                      </label>
+                      <textarea
+                        id="vd-reason"
+                        className="form-input"
+                        rows={3}
+                        maxLength={MAX_REASON_LENGTH}
+                        value={reason}
+                        onChange={(e) => {
+                          setReason(e.target.value);
                           setPending(null);
                         }}
-                      />{" "}
-                      {d}
-                    </label>
-                  ))}
-                </fieldset>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="vd-reason">
-                    Reason {decision === "APPROVE" ? "(optional)" : "(required)"}
-                  </label>
-                  <textarea
-                    id="vd-reason"
-                    className="form-input"
-                    rows={3}
-                    maxLength={MAX_REASON_LENGTH}
-                    value={reason}
-                    onChange={(e) => {
-                      setReason(e.target.value);
-                      setPending(null);
-                    }}
-                  />
-                  <div className="field-hint">
-                    {reason.length}/{MAX_REASON_LENGTH}
-                  </div>
-                </div>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  Submit decision
-                </button>
-              </form>
+                      />
+                      <div className="field-hint">
+                        {reason.length}/{MAX_REASON_LENGTH}
+                      </div>
+                    </div>
+                    <button type="submit" className="btn btn-primary" disabled={submitting}>
+                      Submit decision
+                    </button>
+                  </form>
 
-              {pending && (
-                <div className="alert alert-warning" role="alertdialog" style={{ marginTop: 12 }}>
-                  <div>
-                    Confirm <strong>{pending.decision}</strong> for {detail.shop_name_en}? This cannot
-                    be undone.
-                  </div>
-                  <div className="inline-actions" style={{ marginTop: 8 }}>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      disabled={submitting}
-                      onClick={() => void confirm()}
-                    >
-                      Confirm decision
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={submitting}
-                      onClick={() => setPending(null)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
+                  {pending && (
+                    <div className="alert alert-warning" role="alertdialog" style={{ marginTop: 12 }}>
+                      <div>
+                        Confirm <strong>{pending.decision}</strong> for {detail.shop_name_en}? This cannot
+                        be undone.
+                      </div>
+                      <div className="inline-actions" style={{ marginTop: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          disabled={submitting}
+                          onClick={() => void confirm()}
+                        >
+                          Confirm decision
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={submitting}
+                          onClick={() => setPending(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}

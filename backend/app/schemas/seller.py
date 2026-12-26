@@ -437,7 +437,7 @@ class GlobalProductItem(BaseModel):
 
 class GlobalProductSuggestionCreateRequest(BaseModel):
     source_listing_id: uuid.UUID | None = None
-    suggested_marketplace_category_id: uuid.UUID
+    suggested_marketplace_category_id: uuid.UUID | None = None
     suggested_name_en: str = Field(..., min_length=1, max_length=120)
     suggested_name_ur: str = Field(..., min_length=1, max_length=120)
     suggested_unit_type: SuggestionUnitType
