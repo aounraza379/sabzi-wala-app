@@ -142,6 +142,7 @@ void main() {
       () async {
         SharedPreferences.setMockInitialValues({});
         final putQuantities = <double>[];
+        final firstPutStarted = Completer<void>();
         Completer<void>? slowFirstPutGate;
         var putCallCount = 0;
 
@@ -158,6 +159,9 @@ void main() {
               final body = jsonDecode(request.body) as Map<String, dynamic>;
               final qty = double.parse(body['quantity'].toString());
               putQuantities.add(qty);
+              if (putCallCount == 1 && !firstPutStarted.isCompleted) {
+                firstPutStarted.complete();
+              }
               if (putCallCount == 1 && slowFirstPutGate != null) {
                 await slowFirstPutGate.future;
               }
@@ -170,7 +174,7 @@ void main() {
         final state = CustomerState(
           apiClient: client,
           isAuthenticated: true,
-          cartDebounceDuration: const Duration(milliseconds: 50),
+          cartDebounceDuration: const Duration(milliseconds: 20),
         );
         await state.loadCart();
         expect(state.quantityInCart('listing-1'), 1.0);
@@ -191,7 +195,7 @@ void main() {
 
         // Hold the first debounced request in-flight, then trigger a newer tap (qty 9)
         slowFirstPutGate = Completer<void>();
-        await Future<void>.delayed(const Duration(milliseconds: 70));
+        await firstPutStarted.future;
         expect(putQuantities, [7.0]);
 
         // Newer tap while qty=7 request is still in-flight
